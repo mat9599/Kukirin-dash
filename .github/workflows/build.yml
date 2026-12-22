@@ -1,31 +1,65 @@
 name: APK
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
-      - name: Decompresser le projet
-        run: unzip -o KuKirinDash*.zip
-      - name: Compiler
-        run: gradle -p KuKirinDash assembleDebug
+          gradle-version: "8.10.2"
+
+      - name: Decompresser et localiser le projet
+        run: |
+          mkdir -p _src
+          unzip -o KuKirinDash*.zip -d _src
+          ls -la _src
+          PROJECT_DIR=$(find _src -maxdepth 3 -name "settings.gradle*" -o -name "build.gradle*" | head -n 1 | xargs dirname)
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Compiler l'APK debug
         env:
           MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
-      - name: Publier l'APK
+        run: |
+          cd "$PROJECT_DIR"
+          if [ -x ./gradlew ]; then
+            ./gradlew assembleDebug --no-daemon
+          else
+            gradle assembleDebug --no-daemon
+          fi
+
+      - name: Recuperer et publier l'APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp KuKirinDash/app/build/outputs/apk/debug/app-debug.apk KuKirinDash.apk
-          gh release create "v$GITHUB_RUN_NUMBER" KuKirinDash.apk --title "KuKirin Dash $GITHUB_RUN_NUMBER" --notes "APK a installer"
+          APK_PATH=$(find "$PROJECT_DIR" -path "*/build/outputs/apk/debug/*.apk" | head -n 1)
+          test -n "$APK_PATH"
+          cp "$APK_PATH" KuKirinDash.apk
+          TAG="v${GITHUB_RUN_NUMBER}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" KuKirinDash.apk --clobber
+          else
+            gh release create "$TAG" KuKirinDash.apk \
+              --title "KuKirin Dash ${GITHUB_RUN_NUMBER}" \
+              --notes "APK debug a installer"
+          fi
