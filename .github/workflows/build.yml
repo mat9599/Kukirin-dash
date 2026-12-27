@@ -58,11 +58,12 @@ jobs:
           APK_PATH=$(find "$PROJECT_DIR" -path "*/build/outputs/apk/debug/*.apk" | head -n 1)
           test -n "$APK_PATH"
           cp "$APK_PATH" KuKirinDash.apk
-          TAG="v${GITHUB_RUN_NUMBER}"
+          VERSION=$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" "$PROJECT_DIR/app/build.gradle")
+          TAG="v${VERSION}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" KuKirinDash.apk --clobber
           else
             gh release create "$TAG" KuKirinDash.apk \
-              --title "KuKirin Dash ${GITHUB_RUN_NUMBER}" \
+              --title "KuKirin Dash ${VERSION}" \
               --notes "APK debug a installer"
           fi
