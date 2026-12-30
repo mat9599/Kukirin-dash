@@ -33,28 +33,36 @@ function el(tag, attrs = {}, ...children) {
   for (const c of children.flat()) if (c !== null && c !== false) e.append(c);
   return e;
 }
-function svg(tag, attrs) { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
-const button = (label, onclick, fill) => el('button', { class: fill ? 'b fill' : 'b', onclick }, label);
-const title = s => el('h2', {}, s), note = s => el('p', { class: 'muted' }, s), banner = s => el('h1', {}, s);
-const stat = (label, value, id) => el('div', { class: 'card' }, el('div', { class: 'label' }, label), el('div', { class: 'value', id }, value));
+/* Les briques de l'appli (Ui.java) : mêmes tailles, mêmes espaces. */
+const gap = (node, px) => { if (node && px !== undefined) node.style.marginTop = px + 'px'; return node; };
+const button = (label, onclick, fill, space) => gap(el('button', { class: fill ? 'b fill' : 'b', onclick }, label), space);
+const txt = (value, sp, color = '', bold = false, space) => gap(el('div', { class: 't ' + color + (bold ? ' bold' : ''), style: `font-size:${sp}px` }, value), space);
+const card = (space, ...children) => gap(el('div', { class: 'card' }, ...children), space);
+const row = (space, ...children) => gap(el('div', { class: 'row' }, ...children), space);
+const banner = s => el('h1', {}, s);
+const stat = (label, value) => card(undefined, txt(label, 12, 'muted'), txt(value, 20, '', true));
+const stats = pairs => pairs.reduce((rows, p, i) => { if (i % 2 === 0) rows.push(row(0)); rows[rows.length - 1].append(stat(p[0], p[1])); return rows; }, []);
 let toastTimer;
 function toast(s) { const b = $('#toast'); b.textContent = s; b.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => b.style.display = 'none', 4000); }
 function say(s) { if (store.get('voice', true) && window.speechSynthesis) { const u = new SpeechSynthesisUtterance(s); u.lang = LOCALES[LANGS.indexOf(lang())]; speechSynthesis.speak(u); } }
 function modal(heading, body, buttons, locked) {
-  const d = el('dialog', {}, el('h2', { style: 'margin:0' }, heading), body);
-  for (const [label, action, fill] of buttons) d.append(button(label, () => { d.close(); if (action) action(); }, fill));
+  const d = el('dialog', {}, el('h2', {}, heading), body), bar = el('div', { class: 'actions' });
+  for (const [label, action, fill] of buttons) bar.append(el('button', { class: 'dlg' + (fill ? ' yes' : ''), onclick: () => { d.close(); if (action) action(); } }, label));
+  d.append(bar);
   if (locked) d.oncancel = e => e.preventDefault();
   d.onclose = () => d.remove();
   document.body.append(d); d.showModal();
   return d;
 }
-const confirmBox = (h, message, yes) => modal(h, el('p', {}, message), [['OK', yes, true], [t('Annuler'), null]]);
+const confirmBox = (h, message, yes, label = 'OK') => modal(h, el('p', {}, message), [[label, yes, true], [t('Annuler'), null]]);
 
 /* ---------- Position et trajet ---------- */
 const TABS = ['Compteur', 'Carte', 'Trajets', 'Profil', 'Réglages'];
 let tab = 0, pos = null, speed = 0, last = null, watching = false, countryAsked = false;
 let current = store.get('current', null), trips = store.get('trips', []);
 const scooter = { speed: 0, speedAt: 0, voltage: 0, at: 0, modeMax: 0 };
+let gpsAt = 0, accuracy = null, altitude = null, heading = null, slope = null, accel = null, phoneBattery = null, history = [], speeding = false, linkText = '';
+if (navigator.getBattery) navigator.getBattery().then(b => { phoneBattery = b; }).catch(() => {});
 
 function watch() {
   if (watching || !navigator.geolocation) return;
@@ -67,7 +75,16 @@ function located(g) {
   if (c.accuracy > 100) return;
   let kmh = c.speed !== null && c.speed >= 0 ? c.speed * 3.6 : last ? meters(last.lat, last.lon, c.latitude, c.longitude) * 3600 / Math.max(1, now - last.time) : 0;
   if (kmh < 1.5 || kmh > 120) kmh = 0;
-  speed = kmh;
+  accel = last && now > last.time && now - last.time < 5000 ? (kmh - speed) / 3.6 / ((now - last.time) / 1000) : null;
+  speed = kmh; gpsAt = Date.now(); accuracy = c.accuracy;
+  const height = c.altitude !== null && (c.altitudeAccuracy === null || c.altitudeAccuracy <= 25) ? c.altitude : null;
+  slope = height !== null && altitude !== null && last && kmh > 3 ? Math.max(-30, Math.min(30, (height - altitude) * 100 / Math.max(5, meters(last.lat, last.lon, c.latitude, c.longitude)))) : null;
+  altitude = height;
+  if (c.heading !== null && !isNaN(c.heading) && kmh > 1) heading = c.heading;
+  if (current && !current.paused && height !== null) {
+    if (current.ref === undefined) current.ref = height;
+    else if (Math.abs(height - current.ref) >= 3) { const step = height - current.ref; if (step > 0) current.ascent = (current.ascent || 0) + step; else current.descent = (current.descent || 0) - step; current.ref = height; }
+  }
   const point = { lat: c.latitude, lon: c.longitude, time: now };
   if (c.accuracy <= 40) { pos = point; ride.position(c.latitude, c.longitude); }
   if (current && !current.paused && c.accuracy <= 25) {
@@ -89,6 +106,7 @@ function located(g) {
   findCountry();
   if (tab === 1) drawMap();
   if (tab === 0) live();
+  if (store.get('limit', 25) > 0) speedAlert(shownSpeed());
 }
 function addLife(km) {
   store.set('life', store.get('life', 0) + km);
@@ -112,7 +130,7 @@ async function findCountry() {
 }
 
 let wake = null;
-async function keepAwake() { try { if (navigator.wakeLock && document.visibilityState === 'visible') wake = await navigator.wakeLock.request('screen'); } catch (e) { } }
+async function keepAwake() { try { if (store.get('keepOn', true) && navigator.wakeLock && document.visibilityState === 'visible') wake = await navigator.wakeLock.request('screen'); } catch (e) { } }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); if (tab === 3) syncFriends(); } else if (current) store.set('current', current); });
 window.addEventListener('pagehide', () => { if (current) store.set('current', current); });
 
@@ -127,53 +145,137 @@ function finishTrip() {
   const due = CARE.filter(c => careLeft(c) <= 0).map(c => t(c[1])).join(', ');
   if (due) toast(t('Entretien à faire : ') + due);
   if (done.distance >= 30 && done.points.length >= 2) {
+    delete done.ref;
     trips.unshift(done); store.set('trips', trips);
-    modal(t('Trajet enregistré'), el('p', {}, `${num(done.distance / 1000, 2)} km · ${duration(done.movingMs)} · max ${num(done.maxKmh)} km/h`), [['OK', null, true]]);
+    modal(t('Trajet enregistré'), el('p', {}, num(done.distance / 1000, 2) + t(' km en ') + duration(done.movingMs) + t('\nMoyenne : ') + num(done.movingMs ? done.distance * 3600 / done.movingMs : 0) + t(' km/h\nMaximum : ') + num(done.maxKmh) + ' km/h'),
+      [['OK', null, true], [t('Voir mes trajets'), () => { tab = 2; openTrip = null; render(); }]]);
     syncFriends();
   } else toast(t('Trajet trop court : non enregistré'));
   render();
 }
+const askFinish = () => modal(t('Terminer le trajet ?'), el('div'), [[t('Terminer'), finishTrip, true], [t('Continuer'), null]]);
+function startPause() {
+  if (!current) return startTrip();
+  current.paused = !current.paused; current.last = null; store.set('current', current); render();
+}
 
 /* ---------- Compteur ---------- */
 const shownSpeed = () => Date.now() - scooter.speedAt < 3000 ? scooter.speed : speed;
+const MODE_NAMES = ['MARCHE', 'ECO', 'DRV', 'SPT'], MODE_MAX = [5, 15, 20, 25];
+const gearIndex = () => store.get('scooterMode', false) && Date.now() - scooter.at < 3000 ? MODE_MAX.indexOf(scooter.modeMax) : -1;
+/* Les données que l'on peut placer dans une case (Metrics.java). Ne pas réordonner. */
+const NAMES_METRIC = ['Distance', 'Temps roulé', 'Durée totale', 'Moyenne', 'Maximum', 'Altitude', 'Dénivelé +', 'Dénivelé −', 'Pente', 'Cap', 'Accélération', 'Précision GPS', 'Heure', 'Batterie tél.', 'Total parcouru',
+  'Autonomie est.', 'Batterie est.', 'Batterie trot.', 'Tension trot.', 'Vitesse trot.', 'Km trot.', 'Mode trot.', 'Autonomie trot.', 'Trajet trot.'];
+const UNITS = ['km', '', '', 'km/h', 'km/h', 'm', 'm', 'm', '%', '', 'm/s²', 'm', '', '%', 'km', 'km', '%', '%', 'V', 'km/h', 'km', '', 'km', 'km'];
+const DEFAULT_LOCAL = [0, 1, 3, 4, 15, 9], DEFAULT_SCOOTER = [22, 17, 18, 0, 3, 4];
+const fmt = (v, d) => v === null || v === undefined || !isFinite(v) ? '--' : num(v, d);
+const clockTime = ms => { const s = Math.floor(Math.max(0, ms) / 1000); return s < 3600 ? String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') : Math.floor(s / 3600) + 'h' + String(Math.floor(s / 60) % 60).padStart(2, '0'); };
+const compass = a => a === null ? '--' : ['N', 'NE', 'E', 'SE', 'S', t('SO'), 'O', t('NO')][Math.floor(((a % 360 + 360) % 360 + 22.5) / 45) % 8];
+let dashShown = 0;
+function dashState(compact) {
+  const now = Date.now(), fresh = now - gpsAt < 3500, mode = store.get('scooterMode', false), live = mode && now - scooter.at < 3000;
+  const fromScooter = mode && now - scooter.speedAt < 3000, v = fromScooter ? scooter.speed : fresh ? speed : null;
+  const volts = mode && now - scooter.at < 60000 && scooter.voltage ? scooter.voltage : null, battery = mode ? batteryPercent() : null;
+  const km = current ? current.distance / 1000 : 0, moving = current ? current.movingMs : 0, range = rangeKm();
+  const total = km + trips.reduce((n, x) => n + x.distance / 1000, 0), gear = gearIndex();
+  const phone = phoneBattery ? phoneBattery.level * 100 : null, clock = new Date().toLocaleTimeString(LOCALES[LANGS.indexOf(lang())], { hour: '2-digit', minute: '2-digit' });
+  const value = id => [fmt(km, 2), clockTime(moving), clockTime(current ? now - current.start : 0), fmt(moving ? km * 3600000 / moving : 0, 1), fmt(current ? current.maxKmh : 0, 1),
+    fmt(fresh ? altitude : null, 0), fmt(current ? current.ascent || 0 : 0, 0), fmt(current ? current.descent || 0 : 0, 0), fmt(fresh ? slope : null, 0), compass(heading), fmt(fresh ? accel : null, 1), fmt(fresh ? accuracy : null, 0),
+    clock, fmt(phone, 0), fmt(total, 1), fmt(range, 0), fmt(range / autonomy() * 100, 0), fmt(battery, 0), fmt(volts, 1), fmt(fromScooter ? scooter.speed : null, 1), '--', gear >= 0 ? t(MODE_NAMES[gear]) : '--',
+    fmt(battery === null ? null : range, 0), '--'][id];
+  const tiles = store.get(mode ? 'tiles_ble' : 'tiles_local', mode ? DEFAULT_SCOOTER : DEFAULT_LOCAL);
+  return {
+    compact, scooterMode: mode, connected: !!device, speed: v, shown: dashShown, scale: store.get('scale', 45), limit: store.get('limit', 25), gaugeStyle: store.get('gauge', 0),
+    showChart: store.get('chart', false), history, recording: current ? (current.paused ? 2 : 1) : 0,
+    source: v !== null && store.get('limit', 25) > 0 && v > store.get('limit', 25) + 0.5 ? t('RALENTIS') : v === null ? (mode ? t('EN ATTENTE') : t('RECHERCHE GPS')) : fromScooter ? t('TROTTINETTE') : t('GPS'),
+    phone, clock, accuracy: fresh ? accuracy : null,
+    linkText: live ? 'KuKirin G2 · ' + fmt(volts, 1) + ' V · ' + fmt(battery, 0) + ' %' : device ? t('Connecté · ') + 'KuKirin G2' : linkText || t('Aucune trottinette choisie'),
+    g2: live, gear, gearName: gear >= 0 ? t(MODE_NAMES[gear]) : '', gearNames: MODE_NAMES.map(m => t(m)), gearMax: MODE_MAX,
+    battery: mode ? battery : range / autonomy() * 100, voltage: volts, range, trip: fmt(km, 1) + ' km', duration: clockTime(moving),
+    tiles: tiles.map(id => [t(NAMES_METRIC[id]), value(id), UNITS[id] ? t(UNITS[id]) : '']),
+    navText: guide ? phrase(guide.route.steps[guide.next]) + (guide.route.steps[guide.next].name ? ' · ' + guide.route.steps[guide.next].name : '') : null,
+    navDistance: guide ? distanceText(guide.distance || 0) : '', navAngle: guide ? turnAngle(guide.route.steps[guide.next]) : 0
+  };
+}
+const compactDash = () => tab === 0 && innerWidth > innerHeight;
+const hits = new Map();
+let frame = 0;
 function dashboard(main) {
-  const arc = svg('svg', { class: 'arc', viewBox: '0 0 200 60' });
-  arc.append(svg('path', { d: 'M10 55 Q100 -25 190 55', fill: 'none', stroke: '#2c2c33', 'stroke-width': 10 }),
-    svg('path', { id: 'gauge', d: 'M10 55 Q100 -25 190 55', fill: 'none', stroke: '#ff6a00', 'stroke-width': 10, pathLength: 100, 'stroke-dasharray': '0 100' }));
-  if (guide) main.append(el('div', { class: 'turn', id: 'turn' }));
-  if (!guide && !current) main.append(el('img', { class: 'photo', src: 'img/' + photoName() + '.jpg', onerror: e => e.target.remove() }));
-  main.append(el('div', { class: 'label', id: 'source', style: 'text-align:center' }), arc, el('div', { id: 'speed' }, '0'), el('div', { class: 'unit' }, 'km/h'),
-    el('div', { class: 'grid' }, stat(t('Distance'), '0 km', 'dist'), stat(t('Temps roulé'), '0 min', 'time'), stat(t('Maximum'), '0 km/h', 'max'), stat(t('Batterie'), '--', 'batt')));
-  if (!current) main.append(button(t('Démarrer le trajet'), startTrip, true));
-  else main.append(el('div', { class: 'row' }, button(current.paused ? t('Reprendre') : t('Pause'), () => { current.paused = !current.paused; current.last = null; store.set('current', current); render(); }), button(t('Terminer'), finishTrip, true)),
-    note(t('Garde l’écran allumé : sur iPhone, le GPS d’une page web s’arrête écran éteint.')));
-  main.append(el('div', { class: 'row' }, button(t('Destination'), askDestination), button(t('Ma trott.'), findScooter), guide && button(t('Arrêter'), () => { guide = null; render(); })));
-  main.append(button(device ? t('Déconnecter la trottinette') : t('Connecter la trottinette'), connect));
-  if (device && scooter.at) main.append(el('div', { class: 'row' }, ['MARCHE', 'ECO', 'DRV', 'SPT'].map((m, i) => button(t(m), () => setMode(i)))));
-  live();
+  hits.clear();
+  main.append(el('div', { id: 'dash' }, el('canvas', { id: 'dashcanvas' }), el('span', { id: 'speed', class: 'sr' }, '0')));
+  paintDash();
+}
+function hit(key, r, label, tap, hold) {
+  let b = hits.get(key);
+  if (!b) {
+    b = el('button', { class: 'hit' });
+    let timer = 0, held = false;
+    b.onpointerdown = () => { held = false; if (b.hold) timer = setTimeout(() => { held = true; b.hold(); }, 500); };
+    b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(timer);
+    b.onclick = () => { if (!held) b.tap(); };
+    hits.set(key, b); $('#dash').append(b);
+  }
+  b.tap = tap; b.hold = hold; b.setAttribute('aria-label', label); b.dataset.seen = '1';
+  b.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
+}
+function paintDash() {
+  const main = $('#main'), canvas = $('#dashcanvas');
+  if (!canvas) return;
+  const w = main.clientWidth, h = main.clientHeight, st = dashState(compactDash()), target = st.speed === null ? 0 : st.speed;
+  dashShown += (target - dashShown) * 0.3;
+  if (Math.abs(target - dashShown) <= 0.05) dashShown = target;
+  else { cancelAnimationFrame(frame); frame = requestAnimationFrame(paintDash); }
+  st.shown = dashShown;
+  const c = sized(canvas, w, h), L = dashLayout(st, w, h);
+  canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+  drawDash(c, st, L, w, h);
+  $('#speed').textContent = Math.round(shownSpeed());
+  for (const b of hits.values()) b.dataset.seen = '';
+  if (L.nav) hit('nav', L.nav, t('Arrêter le guidage ?'), () => modal(t('Arrêter le guidage ?'), el('div'), [[t('Arrêter'), () => { guide = null; paintDash(); }, true], [t('Continuer'), null]]));
+  L.gears.forEach((r, i) => hit('gear' + i, r, t(MODE_NAMES[i]), () => setMode(i)));
+  if (!st.compact) {
+    hit('local', L.local, t('LOCAL'), () => dashMode(false));
+    hit('scooter', L.scooter, t('TROTTINETTE'), () => dashMode(true));
+    if (L.link) hit('link', L.link, t('CHOISIR ›'), connect);
+    hit('gauge', L.gauge, t('Style du compteur'), () => { store.set('gauge', (store.get('gauge', 0) + 1) % 3); paintDash(); });
+    L.tiles.forEach((r, i) => hit('tile' + i, r, st.tiles[i][0], () => toast(t('Appui long pour changer cette case')), () => chooseTile(i)));
+    hit('main', L.main, !current ? t('Démarrer le trajet') : current.paused ? t('Reprendre') : t('Pause'), startPause);
+    if (L.end) hit('end', L.end, t('Terminer'), askFinish);
+  }
+  for (const [key, b] of hits) if (!b.dataset.seen) { b.remove(); hits.delete(key); }
+}
+function dashMode(mode) {
+  if (mode === store.get('scooterMode', false)) return;
+  store.set('scooterMode', mode);
+  if (!mode && device) disconnect();
+  paintDash();
+}
+function chooseTile(slot) {
+  const mode = store.get('scooterMode', false), key = mode ? 'tiles_ble' : 'tiles_local', now = [...store.get(key, mode ? DEFAULT_SCOOTER : DEFAULT_LOCAL)];
+  const list = el('div', { class: 'choices' });
+  const d = modal(t('Donnée à afficher'), list, []);
+  NAMES_METRIC.forEach((n, i) => list.append(el('button', { class: 'choice' + (i === now[slot] ? ' on' : ''), onclick: () => { now[slot] = i; store.set(key, now); d.close(); paintDash(); } }, t(n))));
+}
+function speedAlert(kmh) {
+  const limit = store.get('limit', 25);
+  if (!speeding && kmh > limit + 0.5) { speeding = true; say(t('Ralentis.')); if (store.get('vibrate', false) && navigator.vibrate) navigator.vibrate([250, 120, 250]); }
+  else if (speeding && kmh < limit - 1) speeding = false;
 }
 function live() {
-  if (!$('#speed')) return;
-  const v = shownSpeed();
-  $('#speed').textContent = Math.round(v);
-  $('#gauge').setAttribute('stroke-dasharray', Math.min(100, v / 0.5) + ' 100');
-  $('#source').textContent = Date.now() - scooter.speedAt < 3000 ? 'KuKirin G2 · Bluetooth' : pos ? 'GPS' : t('Attends que le GPS te trouve');
-  $('#dist').textContent = num(current ? current.distance / 1000 : 0, 2) + ' km';
-  $('#time').textContent = duration(current ? current.movingMs : 0);
-  $('#max').textContent = num(current ? current.maxKmh : 0) + ' km/h';
+  if (tab === 0) paintDash();
+  if (guide && $('#mapcanvas')) drawMap();
   const percent = batteryPercent();
-  $('#batt').textContent = percent === null ? '≈ ' + Math.round(rangeKm()) + ' km' : Math.round(percent) + ' % · ' + Math.round(rangeKm()) + ' km';
-  if (guide && $('#turn')) $('#turn').textContent = guideText();
   if (percent !== null) { if (percent > 30) warned = 101; const level = percent <= 10 ? 10 : percent <= 20 ? 20 : 101; if (level < warned) { warned = level; say(t('Batterie faible, ') + Math.round(percent) + t(' pour cent.')); } }
 }
 let warned = 101;
-const photoName = () => 'photo_' + store.get('model', 'G2').toLowerCase().replace(/ /g, '_');
 setInterval(() => { if (tab === 0) live(); }, 500);
+setInterval(() => { history.push(Date.now() - gpsAt < 3500 || Date.now() - scooter.speedAt < 3000 ? shownSpeed() : 0); if (history.length > 120) history.shift(); }, 1000);
 
 /* ---------- Bluetooth (Bluefy) ---------- */
 let device = null, writer = null;
+function disconnect() { const d = device; device = writer = null; scooter.at = scooter.speedAt = 0; if (d) d.gatt.disconnect(); }
 async function connect() {
-  if (device) { const d = device; device = writer = null; d.gatt.disconnect(); return render(); }
+  if (device) return confirmBox('KuKirin G2', t('Déconnecter la trottinette'), () => { disconnect(); render(); });
   if (!navigator.bluetooth) return modal(t('Bluetooth indisponible'), el('p', {}, t('Safari ne sait pas se connecter en Bluetooth. Installe le navigateur gratuit « Bluefy » depuis l’App Store et ouvre-y cette même adresse. Sans lui, la vitesse vient du GPS.')), [['OK', null, true]]);
   try {
     const d = await navigator.bluetooth.requestDevice({ filters: [{ name: 'G100' }, { namePrefix: 'KuKirin' }, { namePrefix: 'G2' }, { services: [G2.service] }], optionalServices: [G2.service] });
@@ -187,75 +289,98 @@ async function connect() {
     });
     await notify.startNotifications();
     d.addEventListener('gattserverdisconnected', () => { if (device === d) { device = writer = null; scooter.at = scooter.speedAt = 0; toast(t('Trottinette déconnectée')); if (tab === 0) render(); } });
-    device = d; keepAwake(); render();
+    device = d; store.set('scooterMode', true); keepAwake(); render();
   } catch (e) { if (e.name !== 'NotFoundError') toast(t('Connexion impossible')); }
 }
 async function setMode(i) {
-  if (!writer) return;
+  if (!writer) return toast(t('Trottinette pas encore connectée'));
   if (shownSpeed() > 3) return toast(t('Arrête-toi avant de changer de mode'));
   try { await (writer.writeValueWithoutResponse ? writer.writeValueWithoutResponse(G2.command(i)) : writer.writeValue(G2.command(i))); } catch (e) { toast(t('Connexion impossible')); }
 }
 
-/* ---------- Carte ---------- */
-let zoom = 16, center = null;
+/* ---------- Carte (OsmMap.java et MapHud.java) ---------- */
+let zoom = 16.5, center = null;
 const mx = lon => (lon + 180) / 360, my = lat => { const s = Math.sin(lat * Math.PI / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
+const TILE = () => { const d = window.devicePixelRatio || 1; return 256 * Math.max(1, d * 0.7) / d; };
 const tileCache = new Map();
+const zoomBy = levels => { zoom = Math.max(3, Math.min(19, zoom + levels)); drawMap(); };
 function mapPage(main) {
-  const map = el('div', { id: 'map' }, el('div', { id: 'tiles' }));
-  const layer = svg('svg', { id: 'layer' }); map.append(layer);
-  let drag = null;
-  const fingers = new Map(); let pinch = 0;
-  map.onpointerdown = e => { fingers.set(e.pointerId, e); drag = { x: e.clientX, y: e.clientY }; map.setPointerCapture(e.pointerId); };
+  const map = el('div', { id: 'map' }, el('div', { id: 'tiles' }), el('canvas', { id: 'layer' }));
+  const fingers = new Map(); let pinch = 0, tapped = 0;
+  map.onpointerdown = e => { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); map.setPointerCapture(e.pointerId); if (fingers.size === 1 && Date.now() - tapped < 300) zoomBy(1); tapped = Date.now(); };
   map.onpointermove = e => {
-    if (!fingers.has(e.pointerId)) return;
-    fingers.set(e.pointerId, e);
+    const before = fingers.get(e.pointerId);
+    if (!before) return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (fingers.size === 2) {
-      const [a, b] = [...fingers.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-      if (pinch && (d / pinch > 1.4 || d / pinch < 0.7)) { zoom = Math.max(3, Math.min(19, zoom + (d > pinch ? 1 : -1))); pinch = d; drawMap(); } else if (!pinch) pinch = d;
-    } else if (drag) {
-      const world = 256 * 2 ** zoom, c = center || pos || { lat: 48.8566, lon: 2.3522 };
-      const x = mx(c.lon) - (e.clientX - drag.x) / world, y = my(c.lat) - (e.clientY - drag.y) / world;
+      const [a, b] = [...fingers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch) zoomBy(Math.log2(d / pinch));
+      pinch = d;
+    } else {
+      const world = TILE() * 2 ** zoom, c = center || pos || { lat: 46.8, lon: 2.35 };
+      const x = mx(c.lon) - (e.clientX - before.x) / world, y = Math.max(0, Math.min(1, my(c.lat) - (e.clientY - before.y) / world));
       center = { lon: x * 360 - 180, lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI };
-      drag = { x: e.clientX, y: e.clientY }; drawMap();
+      drawMap();
     }
   };
-  map.onpointerup = map.onpointercancel = e => { fingers.delete(e.pointerId); pinch = 0; drag = null; };
-  main.append(map, el('div', { id: 'mapbtns' }, button('+', () => { zoom = Math.min(19, zoom + 1); drawMap(); }), button('−', () => { zoom = Math.max(3, zoom - 1); drawMap(); }),
-    button(t('Centrer'), () => { center = null; drawMap(); }), button(t('Groupe'), showRide, ride.on), button(t('Destination'), askDestination), button(t('Ma trott.'), findScooter), guide && button(t('Arrêter'), () => { guide = null; render(); })),
-    guide && el('div', { class: 'turn', id: 'mapturn' }),
-    el('div', { id: 'credit' }, '© OpenStreetMap'));
+  map.onpointerup = map.onpointercancel = e => { fingers.delete(e.pointerId); pinch = 0; };
+  main.append(map, el('canvas', { id: 'mapcanvas' }),
+    el('button', { id: 'stopguide', class: 'hit', 'aria-label': t('TOUCHE ICI POUR ARRÊTER'), onclick: () => { guide = null; render(); } }),
+    el('div', { id: 'mapbtns' }, button(t('Recentrer'), () => { center = null; drawMap(); }), button(t('Itinéraire'), askDestination, true, 8), button(t('Ma trott.'), findScooter, false, 8), button(t('Groupe'), showRide, ride.on, 8)));
   drawMap();
 }
 function drawMap() {
-  const box = $('#map'); if (!box) return;
-  const w = box.clientWidth, h = box.clientHeight, c = center || pos || { lat: 48.8566, lon: 2.3522 };
-  const world = 256 * 2 ** zoom, left = mx(c.lon) * world - w / 2, top = my(c.lat) * world - h / 2, n = 2 ** zoom;
+  const frameBox = $('#map'); if (!frameBox) return;
+  const w = frameBox.clientWidth, h = frameBox.clientHeight, c = center || pos || { lat: 46.8, lon: 2.35 };
+  const level = Math.floor(zoom), n = 2 ** level, world = TILE() * 2 ** zoom, size = world / n;
+  const left = mx(c.lon) * world - w / 2, top0 = my(c.lat) * world - h / 2;
   const tiles = $('#tiles'), used = new Set();
-  for (let ty = Math.floor(top / 256); ty <= Math.floor((top + h) / 256); ty++) for (let tx = Math.floor(left / 256); tx <= Math.floor((left + w) / 256); tx++) {
+  for (let ty = Math.floor(top0 / size); ty * size < top0 + h; ty++) for (let tx = Math.floor(left / size); tx * size < left + w; tx++) {
     if (ty < 0 || ty >= n) continue;
-    const key = `${zoom}/${((tx % n) + n) % n}/${ty}`, id = `${zoom}/${tx}/${ty}`;
+    const key = `${level}/${((tx % n) + n) % n}/${ty}`, id = `${level}/${tx}/${ty}`;
     used.add(id);
     let img = tileCache.get(id);
-    if (!img) { img = new Image(); img.draggable = false; img.referrerPolicy = 'origin'; img.src = `https://tile.openstreetmap.org/${key}.png`; tileCache.set(id, img); }
-    img.style.left = (tx * 256 - left) + 'px'; img.style.top = (ty * 256 - top) + 'px';
+    if (!img) { img = new Image(); img.draggable = false; img.alt = ''; img.referrerPolicy = 'origin'; img.onerror = () => { img.remove(); tileCache.delete(id); }; img.src = `https://tile.openstreetmap.org/${key}.png`; tileCache.set(id, img); }
+    img.style.cssText = `left:${tx * size - left}px;top:${ty * size - top0}px;width:${size + 0.5}px;height:${size + 0.5}px`;
     if (img.parentNode !== tiles) tiles.append(img);
   }
   for (const [id, img] of tileCache) if (!used.has(id)) { img.remove(); if (tileCache.size > 80) tileCache.delete(id); }
-  const layer = $('#layer'); layer.replaceChildren();
-  const at = (lat, lon) => [mx(lon) * world - left, my(lat) * world - top];
-  const line = (list, color) => list.length > 1 && layer.append(svg('polyline', { points: list.map(p => at(p[0], p[1]).join(',')).join(' '), fill: 'none', stroke: color, 'stroke-width': 5, 'stroke-linejoin': 'round' }));
-  if (current) line(current.points, '#2e9bff');
-  if (guide) { line(guide.route.path, '#ff6a00'); if ($('#mapturn')) $('#mapturn').textContent = guideText(); }
-  const dot = (lat, lon, r, fill, stroke, label) => {
-    const [x, y] = at(lat, lon);
-    layer.append(svg('circle', { cx: x, cy: y, r, fill, stroke, 'stroke-width': 3 }));
-    if (label) { const text = svg('text', { x, y: y - 14, fill: '#fff', 'font-size': 13, 'font-weight': 700, 'text-anchor': 'middle', stroke: '#000', 'stroke-width': 3, 'paint-order': 'stroke' }); text.textContent = label; layer.append(text); }
+  const g = sized($('#layer'), w, h);
+  const at = (lat, lon) => [mx(lon) * world - left, my(lat) * world - top0];
+  const path = (list, color, width) => {
+    if (list.length < 2) return;
+    g.beginPath(); list.forEach((p, i) => { const [x, y] = at(p[0], p[1]); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
+    g.strokeStyle = color; g.lineWidth = width; g.lineCap = g.lineJoin = 'round'; g.stroke();
   };
+  if (current) path(current.points, '#B0B0B0', 4);
+  if (guide) path(guide.route.path, S.accent, 6);
+  const label = (text, x, y) => { g.font = font('b', 12); const half = g.measureText(text).width / 2 + 5; box(g, x - half, y - 13, 2 * half, 18, 'rgba(0,0,0,.87)'); write(g, text, x, y, 12, '#FFFFFF', 'center', 'b'); };
   if (ride.on) {
-    for (const p of ride.nearby()) { const perMeter = world / (40075016 * Math.cos(p.lat * Math.PI / 180)); dot(p.lat, p.lon, Math.max(14, 100 * perMeter), '#ff6a0033', '#ff6a00', p.model + ' ?'); }
-    for (const p of ride.members.values()) dot(p.lat, p.lon, 9, '#35c76f', '#fff', p.model);
+    for (const p of ride.nearby()) {
+      const [x, y] = at(p.lat, p.lon), r = Math.max(14, 100 / (40075016 * Math.cos(p.lat * Math.PI / 180) / world));
+      circle(g, x, y, r, S.accent + '33', S.accent, 2); label(p.model + ' ?', x, y + 4);
+    }
+    for (const p of ride.members.values()) { const [x, y] = at(p.lat, p.lon); circle(g, x, y, 10, '#FFFFFF'); circle(g, x, y, 7, GOOD); label(p.model, x, y - 15); }
   }
-  if (pos) dot(pos.lat, pos.lon, 8, '#ff6a00', '#fff');
+  if (pos) { const [x, y] = at(pos.lat, pos.lon); circle(g, x, y, 11, '#FFFFFF'); circle(g, x, y, 7, S.accent); }
+  drawMapHud(w, h);
+}
+function drawMapHud(w, h) {
+  const now = Date.now(), v = now - scooter.speedAt < 3000 ? scooter.speed : now - gpsAt < 3500 ? speed : null;
+  const hud = { speed: v === null ? '--' : String(Math.round(v)), turnText: null };
+  if (guide) {
+    const steps = guide.route.steps, rest = steps.slice(guide.next).reduce((n, s) => n + s.length, 0) + (guide.distance || 0);
+    const km = rest / 1000, minutes = guide.route.km ? guide.route.minutes * km / guide.route.km : 0, range = rangeKm();
+    hud.turnText = phrase(steps[guide.next]) + (steps[guide.next].name ? ' · ' + steps[guide.next].name : '');
+    hud.turnDistance = distanceText(guide.distance || 0); hud.turnAngle = turnAngle(steps[guide.next]);
+    hud.arrival = t('Arrivée ') + new Date(now + minutes * 60000).toLocaleTimeString(LOCALES[LANGS.indexOf(lang())], { hour: '2-digit', minute: '2-digit' });
+    hud.left = num(km) + ' km · ' + Math.round(minutes) + ' min';
+    hud.verdict = range >= km * 1.15 ? t('Batterie suffisante ✓') : range >= km ? t('Batterie juste') : t('Batterie insuffisante');
+    hud.verdictColor = range >= km * 1.15 ? GOOD : range >= km ? WARN : DANGER;
+  }
+  const info = drawHud($('#mapcanvas'), w, h, hud), stop = $('#stopguide');
+  stop.style.cssText = info ? `left:${info.x}px;top:${info.y}px;width:${info.w}px;height:${info.h}px` : 'display:none';
+  $('#mapbtns').style.top = (guide ? 116 : 20) + 'px';
 }
 /* ---------- Rouler à plusieurs ---------- */
 const rough = m => Math.max(50, Math.round(m / 50) * 50);
@@ -282,18 +407,18 @@ function showRide() {
     const state = JSON.stringify([ride.online(), !!ride.group, !!pos, group.map(p => [p.id, Math.round(d(p))]), near.map(p => [p.id, rough(d(p)), ride.isInvited(p.id)])]);
     if (state === shown) return;
     shown = state;
-    list.replaceChildren(note(!ride.online() ? t('Connexion… (Internet nécessaire)') : !pos ? t('Attends que le GPS te trouve') : t('Tu es visible')));
+    list.replaceChildren(txt(!ride.online() ? t('Connexion… (Internet nécessaire)') : !pos ? t('Attends que le GPS te trouve') : t('Tu es visible'), 14, 'muted'));
     if (ride.group) {
-      list.append(title(t('Mon groupe')));
-      if (!group.length) list.append(el('p', {}, t('En attente des autres…')));
-      for (const p of group) list.append(el('p', {}, p.model + ' · ' + distanceText(d(p))), button(t('Rejoindre'), () => { box.close(); goTo(p, p.model); }, true));
-      list.append(button(t('Quitter le groupe'), () => ride.leave()));
+      list.append(txt(t('Mon groupe'), 17, 'accent', true, 10));
+      if (!group.length) list.append(txt(t('En attente des autres…'), 14, '', false, 4));
+      for (const p of group) list.append(txt(p.model + ' · ' + distanceText(d(p)), 15, '', true, 8), button(t('Rejoindre'), () => { box.close(); goTo(p, p.model); }, true, 4));
+      list.append(button(t('Quitter le groupe'), () => ride.leave(), false, 8));
     }
-    list.append(title(t('À proximité')));
-    if (!near.length) list.append(el('p', {}, t("Personne pour l'instant.")));
+    list.append(txt(t('À proximité'), 17, 'accent', true, 14));
+    if (!near.length) list.append(txt(t("Personne pour l'instant."), 14, '', false, 4));
     for (const p of near) {
       const sent = ride.isInvited(p.id);
-      list.append(el('p', {}, p.model + ' · ≈ ' + distanceText(rough(d(p)))), button(sent ? t('Invitation envoyée') : t('Inviter à rouler ensemble'), () => { if (!ride.isInvited(p.id)) ride.invite(p.id); }, !sent));
+      list.append(txt(p.model + ' · ≈ ' + distanceText(rough(d(p))), 15, '', true, 8), button(sent ? t('Invitation envoyée') : t('Inviter à rouler ensemble'), () => { if (!ride.isInvited(p.id)) ride.invite(p.id); }, !sent, 4));
     }
   };
   const box = modal(t('Rouler à plusieurs'), list, [[t('Fermer'), null, true], [t('Devenir invisible'), async () => { await ride.stop(); render(); }]]);
@@ -302,35 +427,38 @@ function showRide() {
 }
 
 /* ---------- Trajets ---------- */
-function track(points) {
-  const s = svg('svg', { class: 'track' });
-  if (points.length < 2) return s;
-  const xs = points.map(p => mx(p[1])), ys = points.map(p => my(p[0]));
-  const x0 = Math.min(...xs), y0 = Math.min(...ys), size = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0) || 1;
-  s.setAttribute('viewBox', `-5 -5 ${(Math.max(...xs) - x0) / size * 100 + 10} ${(Math.max(...ys) - y0) / size * 100 + 10}`);
-  s.append(svg('polyline', { points: points.map((p, i) => (xs[i] - x0) / size * 100 + ',' + (ys[i] - y0) / size * 100).join(' '), fill: 'none', stroke: '#ff6a00', 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke' }));
-  return s;
-}
 let openTrip = null;
 const recent = days => trips.filter(x => Date.now() - x.start < days * 86400000).reduce((n, x) => n + x.distance / 1000, 0);
+const tripLine = (movingMs, km, maxKmh) => clockTime(movingMs) + t('  ·  moy. ') + num(movingMs ? km * 3600000 / movingMs : 0) + '  ·  max ' + num(maxKmh) + ' km/h';
+const rideCard = (space, start, km, movingMs, maxKmh) => card(space, txt(date(start), 14, 'accent', true), txt(num(km, 2) + ' km', 22, '', true), txt(tripLine(movingMs, km, maxKmh), 13, 'muted'));
 function tripsPage(main) {
   const trip = trips.find(x => x.start === openTrip);
   if (!trip) {
-    main.append(banner(t('Mes trajets')), el('div', { class: 'grid' }, stat(t('Total parcouru'), num(trips.reduce((n, x) => n + x.distance, 0) / 1000) + ' km'), stat(t('Trajets'), String(trips.length)),
-      stat(t('Ces 7 jours'), num(recent(7)) + ' km'), stat(t('Ces 30 jours'), num(recent(30)) + ' km'),
-      stat(t('Record de vitesse'), num(trips.reduce((n, x) => Math.max(n, x.maxKmh), 0)) + ' km/h'), stat(t('Plus long trajet'), num(trips.reduce((n, x) => Math.max(n, x.distance / 1000), 0)) + ' km'),
-      stat(t('Économisé vs voiture'), '≈ ' + num(trips.reduce((n, x) => n + x.distance, 0) / 1000 * 0.13, 0) + ' €'), stat(t('CO₂ évité'), '≈ ' + num(trips.reduce((n, x) => n + x.distance, 0) / 1000 * 0.19, 0) + ' kg')));
-    if (!trips.length) main.append(note(t("Aucun trajet pour l'instant. Touche « Démarrer le trajet » ") + t('sur le compteur.')));
-    for (const x of trips) main.append(el('div', { class: 'card', onclick: () => { openTrip = x.start; render(); } }, el('div', { class: 'label' }, date(x.start)), el('div', { class: 'value' }, num(x.distance / 1000, 2) + ' km'), el('div', { class: 'label' }, duration(x.movingMs) + ' · max ' + num(x.maxKmh) + ' km/h')));
+    const total = trips.reduce((n, x) => n + x.distance, 0) / 1000;
+    main.append(banner(t('Mes trajets')),
+      ...stats([[t('Total parcouru'), num(total) + ' km'], [t('Trajets'), String(trips.length)],
+        [t('Record de vitesse'), num(trips.reduce((n, x) => Math.max(n, x.maxKmh), 0)) + ' km/h'], [t('Plus long trajet'), num(trips.reduce((n, x) => Math.max(n, x.distance / 1000), 0)) + ' km']]),
+      ...stats([[t('Ces 7 jours'), num(recent(7)) + ' km'], [t('Ces 30 jours'), num(recent(30)) + ' km'], [t('Économisé vs voiture'), '≈ ' + num(total * 0.13, 0) + ' €'], [t('CO₂ évité'), '≈ ' + num(total * 0.19, 0) + ' kg']]));
+    if (!trips.length) main.append(txt(t("Aucun trajet pour l'instant. Touche « Démarrer le trajet » ") + t('sur le compteur.'), 14, 'muted', false, 18));
+    for (const x of trips.slice(0, 100)) {
+      const item = rideCard(10, x.start, x.distance / 1000, x.movingMs, x.maxKmh);
+      item.onclick = () => { openTrip = x.start; render(); };
+      main.append(item);
+    }
     return;
   }
   const average = trip.movingMs ? trip.distance * 3600 / trip.movingMs : 0, shared = store.get('public', []).includes(trip.start);
-  main.append(button(t('‹ Mes trajets'), () => { openTrip = null; render(); }), title(date(trip.start)), el('div', { class: 'grid' }, stat(t('Distance'), num(trip.distance / 1000, 2) + ' km'), stat(t('Temps roulé'), duration(trip.movingMs)), stat(t('Moyenne'), num(average) + ' km/h'), stat(t('Maximum'), num(trip.maxKmh) + ' km/h')), chart(trip.points), track(trip.points));
-  if (store.get('social', null)) main.append(button(shared ? t('Public : visible par mes amis') : t('Privé : visible par moi seul'), () => setPublic(trip.start, !shared), shared), note(t('Touche pour changer. Le tracé partagé cache les 200 premiers et derniers mètres.')));
-  else main.append(note(t('Privé. Crée ton profil (onglet Profil) pour pouvoir le partager.')));
-  main.append(button('Export GPX', () => shareFile('trajet.gpx', 'application/gpx+xml', gpx(trip)), true), button('Export CSV', () => shareFile('trajet.csv', 'text/csv', csv(trip))), button(t('Supprimer ce trajet'), () => confirmBox(t('Supprimer ce trajet ?'), date(trip.start), () => {
-    setPublic(trip.start, false); trips = trips.filter(x => x !== trip); store.set('trips', trips); openTrip = null; render();
-  })));
+  const end = trip.points.length ? trip.points[trip.points.length - 1][2] : trip.start;
+  main.append(button(t('‹ Mes trajets'), () => { openTrip = null; render(); }), txt(date(trip.start), 18, '', true, 14),
+    ...stats([[t('Distance'), num(trip.distance / 1000, 2) + ' km'], [t('Temps roulé'), clockTime(trip.movingMs)], [t('Moyenne'), num(average) + ' km/h'], [t('Maximum'), num(trip.maxKmh) + ' km/h'],
+      [t('Durée totale'), clockTime(end - trip.start)], [t('Dénivelé'), '+' + Math.round(trip.ascent || 0) + ' / −' + Math.round(trip.descent || 0) + ' m']]));
+  if (store.get('social', null)) main.append(button(shared ? t('Public : visible par mes amis') : t('Privé : visible par moi seul'), () => setPublic(trip.start, !shared), shared, 8), txt(t('Touche pour changer. Le tracé partagé cache les 200 premiers et derniers mètres.'), 12, 'muted', false, 4));
+  else main.append(txt(t('Privé. Crée ton profil (onglet Profil) pour pouvoir le partager.'), 12, 'muted', false, 8));
+  main.append(gap(chart(trip.points), 10), gap(track(trip.points), 10),
+    row(10, button('Export GPX', () => shareFile('trajet.gpx', 'application/gpx+xml', gpx(trip)), true), button('Export CSV', () => shareFile('trajet.csv', 'text/csv', csv(trip)))),
+    button(t('Supprimer ce trajet'), () => modal(t('Supprimer ce trajet ?'), el('div'), [[t('Supprimer'), () => {
+      setPublic(trip.start, false); trips = trips.filter(x => x !== trip); store.set('trips', trips); openTrip = null; render();
+    }, true], [t('Annuler'), null]]), false, 8));
 }
 function setPublic(id, value) {
   const shown = store.get('public', []).filter(x => x !== id), hidden = store.get('unshared', []).filter(x => x !== id);
@@ -381,44 +509,50 @@ async function syncFriends() {
 }
 function face(p, photo) {
   const ok = photo && photo.length < 12000 && /^[A-Za-z0-9+/=]+$/.test(photo);
-  return ok ? el('img', { class: 'avatar', src: 'data:image/jpeg;base64,' + photo }) : el('div', { class: 'avatar', style: 'background:' + COLORS[Math.abs(p.color) % COLORS.length] }, ([...p.name][0] || '?').toUpperCase());
+  return ok ? el('img', { class: 'avatar photo-face', src: 'data:image/jpeg;base64,' + photo }) : el('div', { class: 'avatar', style: 'background:' + COLORS[Math.abs(p.color) % COLORS.length] }, ([...p.name][0] || '?').toLocaleUpperCase());
 }
-function card(p, photo) {
-  return el('div', { class: 'card', style: 'display:flex;gap:14px;align-items:center' }, face(p, photo), el('div', {}, el('div', { class: 'value' }, p.name), el('div', { class: 'label' }, p.phrase), el('div', { class: 'label', style: 'color:var(--accent)' }, p.scooter)));
-}
+const header = (p, photo) => card(12, el('div', { class: 'who' }, face(p, photo), el('div', {}, txt(p.name, 22, '', true), p.phrase ? txt(p.phrase, 13, 'muted') : null, txt(p.scooter, 13, 'accent'))));
 const kmFor = p => period === 0 ? p.totalKm : Date.now() - p.updated < (period === 1 ? 7 : 30) * 86400000 ? (period === 1 ? p.weekKm : p.monthKm) : 0;
-const profileStats = p => el('div', { class: 'grid' }, stat(t('Total parcouru'), num(p.totalKm) + ' km'), stat(t('Trajets'), String(p.trips)), stat(t('Ces 7 jours'), num(p.weekKm) + ' km'), stat(t('Ces 30 jours'), num(p.monthKm) + ' km'), stat(t('Temps roulé'), duration(p.movingMs)), stat(t('Record de vitesse'), num(p.maxKmh) + ' km/h'));
+const profileStats = p => stats([[t('Total parcouru'), num(p.totalKm) + ' km'], [t('Trajets'), String(p.trips)], [t('Ces 7 jours'), num(p.weekKm) + ' km'], [t('Ces 30 jours'), num(p.monthKm) + ' km'], [t('Temps roulé'), clockTime(p.movingMs)], [t('Record de vitesse'), num(p.maxKmh) + ' km/h']]);
 function profilePage(main) {
   const me = store.get('social', null);
   if (me && !syncing && !syncFailed && Date.now() - syncedAt > 60000) syncFriends();
   const data = friend && store.get('f_' + friend, null);
   if (data) {
     const p = Social.readProfile(data.profile), rides = Object.values(data.rides).map(x => Social.readRide(x)).sort((a, b) => b.start - a.start);
-    main.append(button(t('‹ Profil'), () => { friend = null; render(); }), card(p, data.avatar), profileStats(p), note(t('Mis à jour : ') + date(p.updated)), title(t('Trajets publics')));
-    if (!rides.length) main.append(note(t('Aucun trajet public.')));
-    for (const r of rides) main.append(el('div', { class: 'card' }, el('div', { class: 'label' }, date(r.start)), el('div', { class: 'value' }, num(r.km, 2) + ' km'), el('div', { class: 'label' }, duration(r.movingMs) + ' · max ' + num(r.maxKmh) + ' km/h'), track(r.path)));
-    main.append(button(t('Retirer cet ami'), () => confirmBox(t('Retirer cet ami ?'), t('Il disparaît de ton classement.'), () => removeFriend(friend))));
+    main.append(button(t('‹ Profil'), () => { friend = null; render(); }), header(p, data.avatar), ...profileStats(p), txt(t('Mis à jour : ') + date(p.updated), 12, 'muted', false, 8), txt(t('Trajets publics'), 18, 'accent', true, 18));
+    if (!rides.length) main.append(txt(t('Aucun trajet public.'), 14, 'muted', false, 6));
+    for (const r of rides) {
+      const item = rideCard(10, r.start, r.km, r.movingMs, r.maxKmh);
+      if (r.path.length > 1) item.append(track(r.path, 180));
+      main.append(item);
+    }
+    main.append(button(t('Retirer cet ami'), () => confirmBox(t('Retirer cet ami ?'), t('Il disparaît de ton classement.'), () => removeFriend(friend)), false, 14));
     return;
   }
   main.append(banner(t('Profil')));
   if (!me) {
-    main.append(el('p', {}, t("Crée ton profil pour comparer tes kilomètres avec tes amis et leur montrer les trajets de ton choix. Aucun compte ni mot de passe : tes amis t'ajoutent avec ton code.")),
-      note(t('Seules les personnes à qui tu donnes ton code voient ton profil. Tes trajets restent privés tant que tu ne les rends pas publics.')), button(t('Créer mon profil'), () => editProfile(true), true));
+    main.append(txt(t("Crée ton profil pour comparer tes kilomètres avec tes amis et leur montrer les trajets de ton choix. Aucun compte ni mot de passe : tes amis t'ajoutent avec ton code."), 15, '', false, 14),
+      txt(t('Seules les personnes à qui tu donnes ton code voient ton profil. Tes trajets restent privés tant que tu ne les rends pas publics.'), 13, 'muted', false, 10), button(t('Créer mon profil'), () => editProfile(true), true, 14));
     return;
   }
   const mine = myProfile(), photo = store.get('photo', null);
-  main.append(card(mine, photo), button(t('Modifier mon profil'), () => editProfile(false)), button(t('Choisir ma photo'), pickPhoto));
-  if (photo) main.append(button(t('Retirer ma photo'), () => { store.del('photo'); render(); syncFriends(); }));
-  main.append(profileStats(mine), title(t('Classement des kilomètres')), el('div', { class: 'row' }, [t('Total'), t('7 jours'), t('30 jours')].map((l, i) => button(l, () => { period = i; render(); }, i === period))));
+  main.append(header(mine, photo), button(t('Modifier mon profil'), () => editProfile(false), false, 8), button(t('Choisir ma photo'), pickPhoto, false, 8));
+  if (photo) main.append(button(t('Retirer ma photo'), () => { store.del('photo'); render(); syncFriends(); }, false, 8));
+  main.append(...profileStats(mine), txt(t('Classement des kilomètres'), 18, 'accent', true, 18), row(4, ...[t('Total'), t('7 jours'), t('30 jours')].map((l, i) => button(l, () => { period = i; render(); }, i === period))));
   const all = [['', mine], ...friends().map(c => [c, Social.readProfile((store.get('f_' + c, {})).profile)]).filter(x => x[1])].sort((a, b) => kmFor(b[1]) - kmFor(a[1]));
-  all.forEach(([code, p], i) => main.append(el('div', { class: 'card', onclick: code ? () => { friend = code; render(); } : null }, el('div', { style: code ? '' : 'color:var(--accent)' }, `${i + 1}.  ${p.name}${code ? '' : t(' (moi)')}`), el('div', { class: 'value' }, num(kmFor(p)) + ' km'))));
-  main.append(title(t('Amis')));
-  for (const c of friends()) if (!store.get('f_' + c, null)) main.append(note(t('En attente du profil de ') + c.slice(0, 9) + '…'), button(t('Retirer'), () => removeFriend(c)));
-  main.append(button(t('Partager mon code ami'), shareCode, true), button(t('Ajouter un ami'), addFriend), button(syncing ? t('Actualisation…') : t('Actualiser'), () => { syncFailed = false; syncFriends(); render(); }));
-  if (syncFailed) main.append(note(t('Actualisation impossible (connexion Internet ?)')));
-  main.append(note(t("Pour vous voir tous les deux, chacun ajoute le code de l'autre. Les trajets se rendent publics un par un dans l'onglet Trajets.")),
-    button(t('Changer mon code'), () => confirmBox(t('Changer mon code ?'), t("Tes amis actuels ne verront plus tes nouvelles données. Ce qu'ils ont déjà reçu peut rester sur leur téléphone."), () => reset(true))),
-    button(t('Supprimer mon profil'), () => confirmBox(t('Supprimer mon profil ?'), t('Tes données sont effacées du relais. Ce que tes amis ont déjà reçu peut rester sur leur téléphone.'), () => reset(false))));
+  all.forEach(([code, p], i) => {
+    const item = card(8, txt(`${i + 1}.  ${p.name}${code ? '' : t(' (moi)')}`, 16, code ? '' : 'accent', true), txt(num(kmFor(p)) + ' km', 20, '', true));
+    if (code) item.onclick = () => { friend = code; render(); };
+    main.append(item);
+  });
+  main.append(txt(t('Amis'), 18, 'accent', true, 18));
+  for (const c of friends()) if (!store.get('f_' + c, null)) main.append(txt(t('En attente du profil de ') + c.slice(0, 9) + '…', 14, 'muted', false, 6), button(t('Retirer'), () => removeFriend(c), false, 4));
+  main.append(button(t('Partager mon code ami'), shareCode, true, 8), button(t('Ajouter un ami'), addFriend, false, 8), button(syncing ? t('Actualisation…') : t('Actualiser'), () => { syncFailed = false; syncFriends(); render(); }, false, 8));
+  if (syncFailed) main.append(txt(t('Actualisation impossible (connexion Internet ?)'), 13, 'muted', false, 6));
+  main.append(txt(t("Pour vous voir tous les deux, chacun ajoute le code de l'autre. Les trajets se rendent publics un par un dans l'onglet Trajets."), 13, 'muted', false, 10),
+    button(t('Changer mon code'), () => confirmBox(t('Changer mon code ?'), t("Tes amis actuels ne verront plus tes nouvelles données. Ce qu'ils ont déjà reçu peut rester sur leur téléphone."), () => reset(true)), false, 18),
+    button(t('Supprimer mon profil'), () => confirmBox(t('Supprimer mon profil ?'), t('Tes données sont effacées du relais. Ce que tes amis ont déjà reçu peut rester sur leur téléphone.'), () => reset(false)), false, 8));
 }
 function removeFriend(code) { store.set('friends', friends().filter(c => c !== code)); store.del('f_' + code); friend = null; render(); }
 async function reset(renew) {
@@ -433,7 +567,7 @@ function editProfile(creating) {
   const me = store.get('profile', { name: '', phrase: '', color: 0 });
   const name = el('input', { type: 'text', maxlength: 24, placeholder: t('Pseudo'), value: me.name }), phrase = el('input', { type: 'text', maxlength: 80, placeholder: t('Ta phrase (facultatif)'), value: me.phrase });
   let color = me.color;
-  const dots = el('div', { class: 'row' }, COLORS.map((c, i) => el('button', { class: 'b', style: 'background:' + c + ';color:#101010', onclick: () => { color = i; [...dots.children].forEach((d, j) => d.textContent = j === i ? '✓' : ' '); } }, i === color ? '✓' : ' ')));
+  const dots = el('div', { class: 'dots' }, COLORS.map((c, i) => el('button', { style: 'background:' + c, 'aria-label': t('Couleur') + ' ' + (i + 1), onclick: () => { color = i; [...dots.children].forEach((d, j) => d.textContent = j === i ? '✓' : ''); } }, i === color ? '✓' : '')));
   modal(creating ? t('Créer mon profil') : t('Modifier mon profil'), el('div', {}, name, phrase, dots), [['OK', async () => {
     if (!name.value.trim()) return toast(t('Il faut un pseudo'));
     store.set('profile', { name: name.value.trim(), phrase: phrase.value.trim(), color });
@@ -473,27 +607,88 @@ function addFriend() {
   }, true], [t('Annuler'), null]]);
 }
 
-/* ---------- Réglages ---------- */
+/* ---------- Réglages (le Garage de l'appli) ---------- */
+const myModel = () => store.get('model', 'G2');
+const section = name => card(12, txt(name, 17, 'accent', true));
+function choice(box, label, options, selected, pick) {
+  box.append(txt(label, 13, 'muted', false, 10), row(2, ...options.map((o, i) => button(o, () => { pick(i); render(); }, i === selected))));
+}
+const toggle = (box, label, value, pick) => choice(box, label, [t('Oui'), t('Non')], value ? 0 : 1, i => pick(i === 0));
+const action = (box, label, run) => box.append(button(label, run, false, 8));
+function shortcut(label, value, run) {
+  const item = card(8, el('div', { class: 'between' }, txt(label, 15, '', true), txt(value, 17, 'accent', true)));
+  item.onclick = run; item.setAttribute('role', 'button');
+  return item;
+}
+function chooseModel() {
+  const list = el('div', { class: 'choices' });
+  const d = modal(t('Ton modèle de KuKirin'), list, []);
+  for (const [name] of MODELS) list.append(el('button', { class: 'choice model' + (name === myModel() ? ' on' : ''), onclick: () => { store.set('model', name); d.close(); render(); syncFriends(); } }, scooterPicture(name, 72, 72), 'KuKirin ' + name));
+}
 function settings(main) {
-  const auto = !store.get('lang', null);
-  const model = el('select', { onchange: e => { store.set('model', e.target.value); syncFriends(); } }, ['G2', 'G2 Pro', 'G2 Max', 'G2 Master', 'G2 Ultra', 'G3', 'G3 Pro', 'G4', 'G4 Max', 'M4', 'M4 Pro', 'M4 Max', 'M5 Pro', 'T3', 'C1', 'C1 Pro', 'A1', 'S1 Pro', 'S1 Max', 'S3 Pro', 'HX'].map(m => el('option', { value: m, selected: m === store.get('model', 'G2') ? '' : null }, m)));
-  main.append(banner(t('Réglages')), title(t('Ma trottinette')), model,
-    title(t('Autonomie batterie pleine')), el('input', { type: 'text', inputmode: 'numeric', value: autonomy(), onchange: e => { const n = parseInt(e.target.value); if (n > 0 && n < 300) store.set('autonomy', n); } }),
-    button(t('Batterie rechargée'), () => { store.set('used', 0); toast('OK'); }),
-    title(t('Carnet d’entretien')), ...CARE.map(c => el('div', { class: 'card' }, el('div', {}, t(c[1])), el('div', { class: 'label' }, careLeft(c) > 0 ? t('Dans ') + Math.round(careLeft(c)) + ' km' : t('À faire maintenant')), button(t('C’est fait'), () => { store.set('care_' + c[0], store.get('life', 0)); render(); }))),
-    title(t('Apparence')), el('div', { class: 'row' }, THEMES.map((n, i) => button(t(n), () => { store.set('theme', i); store.set('autoTheme', false); applyTheme(); render(); }, !store.get('autoTheme', false) && store.get('theme', 0) === i))),
-    button(t('Thème nuit automatique') + (store.get('autoTheme', false) ? ' ✓' : ''), () => { store.set('autoTheme', !store.get('autoTheme', false)); applyTheme(); render(); }, store.get('autoTheme', false)),
-    title(t('Détection de chute')), note(t('Appli ouverte à l’écran seulement. Sur iPhone, c’est toi qui confirmes l’envoi du SMS.')),
-    button(store.get('fall', false) ? t('Oui') : t('Non'), toggleFall, store.get('fall', false)), button(t("Test de l'alerte"), async () => { await allowMotion(); raiseAlarm(true); }),
-    title('Langue / Language'),
-    button(t('Automatique selon le pays') + (auto ? ' ✓' : ''), () => { store.del('lang'); render(); }, auto),
-    el('div', { class: 'row' }, NAMES.map((n, i) => button(n, () => { store.set('lang', LANGS[i]); render(); }, !auto && LANGS[i] === lang()))),
-    title(t('Annonces vocales')), button(store.get('voice', true) ? t('Oui') : t('Non'), () => { store.set('voice', !store.get('voice', true)); render(); }),
-    title(t('Mes données')), note(t('Ajoute l’appli à l’écran d’accueil pour que l’iPhone garde tes données. Fais quand même une sauvegarde de temps en temps.')),
-    button(t('Sauvegarder maintenant'), () => {
-      const all = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('kk_')) all[k] = localStorage.getItem(k); }
-      shareFile('KuKirinDash_sauvegarde.json', 'application/json', JSON.stringify(all));
-    }, true), button(t('Restaurer une sauvegarde'), restore), note(t('Le fichier contient tes trajets et ton code ami : ne le partage pas.')));
+  main.append(banner(t('Garage')), card(12, scooterPicture(myModel(), 200), txt('KUKIRIN ' + myModel().toUpperCase(), 18, 'title', true, 8)), txt(t('ENTRETIEN'), 13, 'muted', true, 16));
+  for (const c of CARE) {
+    const left = careLeft(c), color = left <= 0 ? DANGER : S.accent, used = Math.max(0.02, Math.min(1, 1 - left / c[2]));
+    const item = card(6, el('div', { class: 'between' }, txt(t(c[1]).toLocaleUpperCase(), 15, '', true), el('div', { class: 't bold', style: 'font-size:13px;color:' + color }, left <= 0 ? t('À FAIRE') : t('DANS ') + Math.round(left) + ' KM')),
+      el('div', { class: 'bar' }, el('div', { style: `width:${used * 100}%;background:${color}` })));
+    item.onclick = () => modal(t(c[1]), el('p', {}, t('Contrôle effectué ? Le compteur repart de zéro.')), [[t("C'est fait"), () => { store.set('care_' + c[0], store.get('life', 0)); render(); }, true], [t('Annuler'), null]]);
+    main.append(item);
+  }
+  main.append(txt(t('Touche une ligne quand c\'est fait. Compté sur les trajets ') + t('enregistrés ; la notice passe avant.'), 12, 'muted', false, 6),
+    shortcut(t('RETROUVER MA TROTT.'), '›', findScooter), shortcut(t("EST-CE QUE J'ARRIVE ?"), '›', askDestination), shortcut(t('DÉTECTION DE CHUTE'), store.get('fall', false) ? 'ON' : 'OFF', toggleFall));
+
+  const auto = !store.get('lang', null), language = section('Langue / Language');
+  toggle(language, t('Automatique selon le pays'), auto, yes => yes ? store.del('lang') : store.set('lang', lang()));
+  choice(language, '', NAMES, LANGS.indexOf(lang()), i => store.set('lang', LANGS[i]));
+
+  const data = section(t('Mes données'));
+  data.append(txt(t('Ajoute l’appli à l’écran d’accueil pour que l’iPhone garde tes données. Fais quand même une sauvegarde de temps en temps.'), 13, 'muted', false, 6));
+  action(data, t('Sauvegarder maintenant'), () => {
+    const all = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('kk_')) all[k] = localStorage.getItem(k); }
+    shareFile('KuKirinDash_sauvegarde.json', 'application/json', JSON.stringify(all));
+  });
+  action(data, t('Restaurer une sauvegarde'), restore);
+  data.append(txt(t('Le fichier contient tes trajets et ton code ami : ne le partage pas.'), 12, 'muted', false, 6));
+
+  const look = section(t('Apparence')), theme = store.get('theme', 0), accent = store.get('accent', 0);
+  choice(look, t('Thème'), THEMES.map(n => t(n)), theme, i => { store.set('theme', i); store.set('autoTheme', false); applyTheme(); });
+  look.append(txt(t('Couleur'), 13, 'muted', false, 10), el('div', { class: 'swatches' }, BRIGHT.map((c, i) => el('button', { class: i === accent ? 'on' : '', style: 'background:' + styleOf(theme, i).accent, 'aria-label': t('Couleur') + ' ' + (i + 1), onclick: () => { store.set('accent', i); applyTheme(); render(); } }))));
+  choice(look, t('Style du compteur'), [t('Arc'), t('Barres'), t('Chiffres')], store.get('gauge', 0), i => store.set('gauge', i));
+  const SCALES = [30, 45, 60, 80], LIMITS = [0, 20, 25, 30, 40];
+  choice(look, t('Échelle du compteur (km/h)'), SCALES.map(String), SCALES.indexOf(store.get('scale', 45)), i => store.set('scale', SCALES[i]));
+  toggle(look, t('Graphe en direct (portrait et paysage, selon la place)'), store.get('chart', false), v => store.set('chart', v));
+
+  const drive = section(t('Conduite'));
+  choice(drive, t('Alerte de vitesse (km/h)'), LIMITS.map(v => v ? String(v) : t('Non')), LIMITS.indexOf(store.get('limit', 25)), i => store.set('limit', LIMITS[i]));
+  drive.append(txt(t("25 km/h : limite légale d'une trottinette en France."), 12, 'muted', false, 4));
+  if (navigator.vibrate) toggle(drive, t("Vibrer à l'alerte"), store.get('vibrate', false), v => store.set('vibrate', v));
+  toggle(drive, t('Écran toujours allumé'), store.get('keepOn', true), v => { store.set('keepOn', v); if (v) keepAwake(); else if (wake) wake.release().catch(() => {}); });
+
+  const extra = section(t('Assistant'));
+  toggle(extra, t('Thème automatique (Nuit après le coucher du soleil, Jour sinon)'), store.get('autoTheme', false), v => { store.set('autoTheme', v); applyTheme(); });
+  toggle(extra, t('Annonces vocales (kilomètres, batterie, vitesse, guidage)'), store.get('voice', true), v => { store.set('voice', v); say(t('Annonces activées.')); });
+
+  const safety = section(t('Détection de chute'));
+  choice(safety, t('Activée'), [t('Oui'), t('Non')], store.get('fall', false) ? 0 : 1, i => { if ((i === 0) !== store.get('fall', false)) toggleFall(); });
+  safety.append(txt(t('Proche à prévenir : ') + (store.get('contact', '') || t('aucun')), 13, '', false, 8), txt(t('Sur iPhone, c’est toi qui confirmes l’envoi du SMS.'), 13, '', false, 4));
+  action(safety, t('Changer le numéro'), () => askContact(false));
+  action(safety, t("Tester l'alerte (rien n'est envoyé)"), async () => { await allowMotion(); raiseAlarm(true); });
+  safety.append(txt(t('Jamais testée sur une vraie chute : elle peut rater une chute ou ') + t('se tromper. Ne compte pas uniquement dessus. Elle marche quand l’appli est à l’écran.'), 12, 'muted', false, 6));
+
+  const energy = section(t('Autonomie estimée')), step = v => () => { store.set('autonomy', Math.max(10, Math.min(150, autonomy() + v))); render(); };
+  energy.append(row(8, button('− 5', step(-5)), el('div', { class: 't bold stepper' }, autonomy() + ' km'), button('+ 5', step(5))),
+    txt(t('Distance à pleine charge. Utilisés depuis la recharge : ') + num(store.get('used', 0)) + t(' km (trajets enregistrés seulement). C\'est une estimation.'), 12, 'muted', false, 6));
+  action(energy, t("J'ai rechargé à 100 %"), () => { store.set('used', 0); render(); });
+
+  const bluetooth = section(t('Trottinette (Bluetooth)'));
+  bluetooth.append(txt(t('Sur iPhone, le Bluetooth passe par le navigateur Bluefy (KuKirin G2 seulement). Sans lui, la vitesse vient du GPS.'), 12, 'muted', false, 4));
+  action(bluetooth, t('Choisir la trottinette'), () => { store.set('scooterMode', true); connect(); });
+  action(bluetooth, t('Mon modèle de KuKirin'), chooseModel);
+  action(bluetooth, t('Oublier la trottinette'), () => { disconnect(); toast(t('Trottinette oubliée')); render(); });
+
+  main.append(language, data, look, drive, extra, safety, energy, bluetooth,
+    button(t('Réinitialiser les cases du compteur'), () => { store.del('tiles_local'); store.del('tiles_ble'); toast(t('Cases réinitialisées')); }, false, 14),
+    txt(t('Astuces : appui long sur une case du compteur pour changer ') + t('la donnée ; toucher le compteur change son style.'), 12, 'muted', false, 10));
 }
 function restore() {
   const input = el('input', { type: 'file', accept: '.json,application/json' });
@@ -510,15 +705,30 @@ function restore() {
 }
 
 /* ---------- Écran ---------- */
+const NAV_ICONS = [0, 1, 2, 3, 4];
+function drawNavBar() {
+  const nav = $('#nav');
+  if (nav.children.length !== TABS.length) nav.replaceChildren(...TABS.map((n, i) => el('button', { onclick: () => { tab = i; friend = null; openTrip = null; render(); } }, el('canvas'), el('span'))));
+  [...nav.children].forEach((b, i) => {
+    b.className = i === tab ? 'on' : '';
+    b.lastChild.textContent = t(TABS[i]);
+    navIcon(b.firstChild, NAV_ICONS[i], i === tab ? S.accent : S.muted);
+  });
+}
 function render() {
   const main = $('#main'), scroll = main.scrollTop, same = main.dataset.tab === String(tab);
   document.documentElement.lang = lang();
-  main.replaceChildren(); main.className = tab === 1 ? 'map' : ''; main.dataset.tab = tab;
+  document.body.classList.toggle('compact', compactDash());
+  main.replaceChildren(); main.className = tab === 1 ? 'map' : tab === 0 ? 'dash' : ''; main.dataset.tab = tab;
   [dashboard, mapPage, tripsPage, profilePage, settings][tab](main);
   main.scrollTop = same ? scroll : 0;
-  $('#nav').replaceChildren(...TABS.map((n, i) => el('button', { class: i === tab ? 'on' : '', onclick: () => { tab = i; friend = null; openTrip = null; render(); } }, t(n))));
+  drawNavBar();
 }
+let resizing = 0;
+window.addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(() => { if (!document.querySelector('dialog')) render(); else if (tab === 0) paintDash(); }, 100); });
 applyTheme(); render(); watch(); keepAwake(); syncFriends();
+// Les polices arrivent après le premier dessin.
+if (document.fonts) Promise.all(['400 12px KK', '700 12px KK', '700 12px KKC', 'italic 700 12px KKC'].map(f => document.fonts.load(f))).then(() => { drawNavBar(); paintDash(); }).catch(() => {});
 // Après un relancement, iOS exige un appui avant de redonner le capteur de mouvement.
 if (store.get('fall', false)) document.addEventListener('pointerdown', () => allowMotion(), { once: true });
 if (current) toast(t('Trajet en cours repris'));

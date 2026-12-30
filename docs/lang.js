@@ -4,10 +4,20 @@ const TEXT = {
 "\n\nTrasa rowerowa © autorzy OpenStreetMap.",
 "\n\nTraseu de bicicletă © contribuitorii OpenStreetMap."
 ],
+"\nMoyenne : ": [
+"\nAverage: ",
+"\nŚrednia: ",
+"\nMedie: "
+],
 "\nÀ ": [
 "\n",
 "\n",
 "\nLa "
+],
+"  ·  moy. ": [
+"  ·  avg ",
+"  ·  śr. ",
+"  ·  med. "
 ],
 " (moi)": [
 " (me)",
@@ -59,10 +69,25 @@ const TEXT = {
 " kilometrów.",
 " kilometri."
 ],
+" km (trajets enregistrés seulement). C'est une estimation.": [
+" km (saved rides only). This is an estimate.",
+" km (tylko zapisane trasy). To szacunek.",
+" km (doar curse salvate). Este o estimare."
+],
+" km en ": [
+" km in ",
+" km w ",
+" km în "
+],
 " km · environ ": [
 " km · about ",
 " km · około ",
 " km · aproximativ "
+],
+" km/h\nMaximum : ": [
+" km/h\nMaximum: ",
+" km/h\nMaksimum: ",
+" km/h\nMaxim: "
 ],
 " mètres, ": [
 " metres, ",
@@ -84,6 +109,11 @@ const TEXT = {
 ". Średnia prędkość ",
 ". Viteza medie "
 ],
+"25 km/h : limite légale d'une trottinette en France.": [
+"25 km/h: legal limit for e-scooters in France.",
+"25 km/h: limit dla hulajnóg we Francji.",
+"25 km/h: limita legală pentru trotinete în Franța."
+],
 "30 jours": [
 "30 days",
 "30 dni",
@@ -94,15 +124,30 @@ const TEXT = {
 "7 dni",
 "7 zile"
 ],
+"AUTONOMIE": [
+"RANGE",
+"ZASIĘG",
+"AUTONOMIE"
+],
 "Accepter": [
 "Accept",
 "Akceptuj",
 "Acceptă"
 ],
+"Accélération": [
+"Acceleration",
+"Przyspieszenie",
+"Accelerație"
+],
 "Activer": [
 "Turn on",
 "Włącz",
 "Activează"
+],
+"Activée": [
+"Enabled",
+"Włączone",
+"Activată"
 ],
 "Actualisation impossible (connexion Internet ?)": [
 "Could not refresh (Internet connection?)",
@@ -144,15 +189,30 @@ const TEXT = {
 "Alarm KuKirin Dash: mogłem spaść z hulajnogi.",
 "Alertă KuKirin Dash: este posibil să fi căzut de pe trotinetă."
 ],
+"Alerte de vitesse (km/h)": [
+"Speed alert (km/h)",
+"Alert prędkości (km/h)",
+"Alertă de viteză (km/h)"
+],
+"Altitude": [
+"Altitude",
+"Wysokość",
+"Altitudine"
+],
 "Amis": [
 "Friends",
 "Znajomi",
 "Prieteni"
 ],
-"Annonces vocales": [
-"Voice announcements",
-"Komunikaty głosowe",
-"Anunțuri vocale"
+"Annonces activées.": [
+"Announcements on.",
+"Komunikaty włączone.",
+"Anunțuri activate."
+],
+"Annonces vocales (kilomètres, batterie, vitesse, guidage)": [
+"Voice announcements (distance, battery, speed, guidance)",
+"Komunikaty głosowe (kilometry, bateria, prędkość, nawigacja)",
+"Anunțuri vocale (kilometri, baterie, viteză, ghidare)"
 ],
 "Annuler": [
 "Cancel",
@@ -164,15 +224,25 @@ const TEXT = {
 "Wygląd",
 "Aspect"
 ],
-"Appli ouverte à l’écran seulement. Sur iPhone, c’est toi qui confirmes l’envoi du SMS.": [
-"Only while the app is open on screen. On iPhone, you confirm sending the text message yourself.",
-"Tylko gdy aplikacja jest otwarta na ekranie. Na iPhonie sam potwierdzasz wysłanie SMS-a.",
-"Doar cu aplicația deschisă pe ecran. Pe iPhone, confirmi tu trimiterea SMS-ului."
+"Appui long pour changer cette case": [
+"Long press to change this box",
+"Przytrzymaj, aby zmienić pole",
+"Apasă lung pentru a schimba caseta"
+],
+"Arc": [
+"Arc",
+"Łuk",
+"Arc"
 ],
 "Arrivée": [
 "Arrival",
 "Cel",
 "Destinație"
+],
+"Arrivée ": [
+"Arrival ",
+"Przyjazd ",
+"Sosire "
 ],
 "Arrête-toi avant de changer de mode": [
 "Stop before changing mode",
@@ -183,6 +253,21 @@ const TEXT = {
 "Stop",
 "Zatrzymaj",
 "Oprește"
+],
+"Arrêter le guidage ?": [
+"Stop guidance?",
+"Zatrzymać nawigację?",
+"Oprești ghidarea?"
+],
+"Assistant": [
+"Assistant",
+"Asystent",
+"Asistent"
+],
+"Astuces : appui long sur une case du compteur pour changer ": [
+"Tips: long press a dashboard box to change ",
+"Wskazówka: przytrzymaj pole licznika, aby zmienić ",
+"Sfaturi: apasă lung pe o casetă pentru a schimba "
 ],
 "Attends que le GPS te trouve": [
 "Wait for the GPS to find you",
@@ -204,80 +289,140 @@ const TEXT = {
 "Brak publicznych tras.",
 "Nicio cursă publică."
 ],
+"Aucune trottinette choisie": [
+"No scooter selected",
+"Nie wybrano hulajnogi",
+"Nicio trotinetă aleasă"
+],
 "Automatique selon le pays": [
 "Automatic by country",
 "Automatycznie według kraju",
 "Automat, după țară"
 ],
-"Autonomie batterie pleine": [
-"Range on a full battery",
-"Zasięg przy pełnej baterii",
-"Autonomie cu bateria plină"
+"Autonomie est.": [
+"Est. range",
+"Szac. zasięg",
+"Autonomie est."
+],
+"Autonomie estimée": [
+"Estimated range",
+"Szacowany zasięg",
+"Autonomie estimată"
 ],
 "Autonomie restante estimée : ": [
 "Estimated remaining range: ",
 "Szacowany pozostały zasięg: ",
 "Autonomie rămasă estimată: "
 ],
+"Autonomie trot.": [
+"Scooter range",
+"Zasięg hul.",
+"Autonomie trot."
+],
 "Autorise la position dans les réglages de l’iPhone": [
 "Allow location in iPhone settings",
 "Zezwól na lokalizację w ustawieniach iPhone’a",
 "Permite localizarea în setările iPhone"
 ],
-"Batterie": [
-"Battery",
-"Bateria",
-"Baterie"
+"BATTERIE": [
+"BATTERY",
+"BATERIA",
+"BATERIE"
+],
+"BATTERIE ESTIMÉE": [
+"ESTIMATED BATTERY",
+"SZAC. BATERIA",
+"BATERIE ESTIMATĂ"
+],
+"Barres": [
+"Bars",
+"Paski",
+"Bare"
+],
+"Batterie est.": [
+"Est. battery",
+"Szac. bateria",
+"Baterie est."
 ],
 "Batterie faible, ": [
 "Low battery, ",
 "Niski poziom baterii, ",
 "Baterie slabă, "
 ],
-"Batterie rechargée": [
-"Battery recharged",
-"Bateria naładowana",
-"Baterie reîncărcată"
+"Batterie insuffisante": [
+"Not enough battery",
+"Za mało baterii",
+"Baterie insuficientă"
+],
+"Batterie juste": [
+"Battery tight",
+"Bateria na styk",
+"Baterie la limită"
+],
+"Batterie suffisante ✓": [
+"Enough battery ✓",
+"Bateria wystarczy ✓",
+"Baterie suficientă ✓"
+],
+"Batterie trot.": [
+"Scooter batt.",
+"Bateria hul.",
+"Baterie trot."
+],
+"Batterie tél.": [
+"Phone batt.",
+"Bateria tel.",
+"Baterie tel."
 ],
 "Bluetooth indisponible": [
 "Bluetooth unavailable",
 "Bluetooth niedostępny",
 "Bluetooth indisponibil"
 ],
+"C'est fait": [
+"Done",
+"Zrobione",
+"Gata"
+],
 "C'est parti. ": [
 "Let's go. ",
 "Ruszamy. ",
 "Să mergem. "
+],
+"CHOISIR ›": [
+"CHOOSE ›",
+"WYBIERZ ›",
+"ALEGE ›"
 ],
 "CO₂ évité": [
 "CO₂ avoided",
 "Uniknięte CO₂",
 "CO₂ evitat"
 ],
+"Cap": [
+"Heading",
+"Kierunek",
+"Direcție"
+],
 "Capteur de mouvement refusé": [
 "Motion sensor denied",
 "Odmówiono dostępu do czujnika ruchu",
 "Acces refuzat la senzorul de mișcare"
-],
-"Carnet d’entretien": [
-"Maintenance log",
-"Dziennik konserwacji",
-"Jurnal de întreținere"
 ],
 "Carte": [
 "Map",
 "Mapa",
 "Hartă"
 ],
+"Cases réinitialisées": [
+"Boxes reset",
+"Przywrócono pola",
+"Casete resetate"
+],
 "Ce fichier n'est pas une sauvegarde KuKirin Dash": [
 "This file is not a KuKirin Dash backup",
 "Ten plik nie jest kopią KuKirin Dash",
 "Acest fișier nu este o copie KuKirin Dash"
-],
-"Centrer": [
-"Center",
-"Wyśrodkuj",
-"Centrează"
 ],
 "Ces 30 jours": [
 "Last 30 days",
@@ -289,6 +434,11 @@ const TEXT = {
 "Ostatnie 7 dni",
 "Ultimele 7 zile"
 ],
+"Changer le numéro": [
+"Change number",
+"Zmień numer",
+"Schimbă numărul"
+],
 "Changer mon code": [
 "Change my code",
 "Zmień mój kod",
@@ -298,6 +448,16 @@ const TEXT = {
 "Change my code?",
 "Zmienić mój kod?",
 "Schimbi codul?"
+],
+"Chiffres": [
+"Digits",
+"Cyfry",
+"Cifre"
+],
+"Choisir la trottinette": [
+"Choose scooter",
+"Wybierz hulajnogę",
+"Alege trotineta"
 ],
 "Choisir ma photo": [
 "Choose my photo",
@@ -334,10 +494,15 @@ const TEXT = {
 "Licznik",
 "Bord"
 ],
-"Connecter la trottinette": [
-"Connect scooter",
-"Połącz hulajnogę",
-"Conectează trotineta"
+"Conduite": [
+"Riding",
+"Jazda",
+"Condus"
+],
+"Connecté · ": [
+"Connected · ",
+"Połączono · ",
+"Conectat · "
 ],
 "Connexion impossible": [
 "Could not connect",
@@ -354,6 +519,21 @@ const TEXT = {
 "Jedź prosto",
 "Mergi înainte"
 ],
+"Continuer": [
+"Continue",
+"Kontynuuj",
+"Continuă"
+],
+"Contrôle effectué ? Le compteur repart de zéro.": [
+"Check done? The counter restarts from zero.",
+"Sprawdzone? Licznik zacznie od zera.",
+"Verificat? Contorul repornește de la zero."
+],
+"Couleur": [
+"Colour",
+"Kolor",
+"Culoare"
+],
 "Crée ton profil pour comparer tes kilomètres avec tes amis et leur montrer les trajets de ton choix. Aucun compte ni mot de passe : tes amis t'ajoutent avec ton code.": [
 "Create your profile to compare your kilometres with friends and show them the rides you choose. No account or password: friends add you with your code.",
 "Utwórz profil, aby porównywać kilometry ze znajomymi i pokazywać im wybrane trasy. Bez konta i hasła: znajomi dodają Cię za pomocą Twojego kodu.",
@@ -364,10 +544,15 @@ const TEXT = {
 "Utwórz mój profil",
 "Creează-mi profilul"
 ],
-"C’est fait": [
-"Done",
-"Zrobione",
-"Făcut"
+"DANS ": [
+"IN ",
+"ZA ",
+"ÎN "
+],
+"DURÉE": [
+"TIME",
+"CZAS",
+"DURATĂ"
 ],
 "Dans ": [
 "In ",
@@ -394,6 +579,26 @@ const TEXT = {
 "Dystans",
 "Distanță"
 ],
+"Distance à pleine charge. Utilisés depuis la recharge : ": [
+"Distance on a full charge. Used since charging: ",
+"Zasięg po pełnym ładowaniu. Zużyte od ładowania: ",
+"Distanța cu bateria plină. Folosiți de la încărcare: "
+],
+"Donnée à afficher": [
+"Value to show",
+"Dane do wyświetlenia",
+"Date de afișat"
+],
+"Durée totale": [
+"Total time",
+"Czas całkowity",
+"Durată totală"
+],
+"DÉTECTION DE CHUTE": [
+"FALL DETECTION",
+"WYKRYWANIE UPADKU",
+"DETECTARE CĂDERE"
+],
 "Déconnecter la trottinette": [
 "Disconnect scooter",
 "Rozłącz hulajnogę",
@@ -404,10 +609,40 @@ const TEXT = {
 "Rozpocznij trasę",
 "Începe cursa"
 ],
+"Dénivelé": [
+"Elevation",
+"Przewyższenie",
+"Diferență de nivel"
+],
+"Dénivelé +": [
+"Climb +",
+"Podjazd +",
+"Urcare +"
+],
+"Dénivelé −": [
+"Descent −",
+"Zjazd −",
+"Coborâre −"
+],
 "Détection de chute": [
 "Fall detection",
 "Wykrywanie upadku",
 "Detectarea căderii"
+],
+"EN ATTENTE": [
+"WAITING",
+"OCZEKIWANIE",
+"ÎN AȘTEPTARE"
+],
+"ENTRETIEN": [
+"MAINTENANCE",
+"PRZEGLĄD",
+"ÎNTREȚINERE"
+],
+"EST-CE QUE J'ARRIVE ?": [
+"CAN I MAKE IT?",
+"CZY DOJADĘ?",
+"AJUNG ACOLO?"
 ],
 "En attente des autres…": [
 "Waiting for the others…",
@@ -469,10 +704,20 @@ const TEXT = {
 "Hamulce",
 "Frâne"
 ],
-"Garde l’écran allumé : sur iPhone, le GPS d’une page web s’arrête écran éteint.": [
-"Keep the screen on: on iPhone, a web page's GPS stops when the screen is off.",
-"Nie wygaszaj ekranu: na iPhonie GPS strony internetowej zatrzymuje się po wygaszeniu.",
-"Ține ecranul aprins: pe iPhone, GPS-ul unei pagini web se oprește cu ecranul stins."
+"GPS": [
+"GPS",
+"GPS",
+"GPS"
+],
+"Garage": [
+"Garage",
+"Garaż",
+"Garaj"
+],
+"Graphe en direct (portrait et paysage, selon la place)": [
+"Live graph (when there is room)",
+"Wykres na żywo (gdy jest miejsce)",
+"Grafic live (dacă este loc)"
 ],
 "Groupe": [
 "Group",
@@ -483,6 +728,11 @@ const TEXT = {
 "Guide on dashboard",
 "Prowadź na liczniku",
 "Ghidare pe bord"
+],
+"Heure": [
+"Time",
+"Godzina",
+"Ora"
 ],
 "Il disparaît de ton classement.": [
 "They disappear from your leaderboard.",
@@ -519,10 +769,25 @@ const TEXT = {
 "Zaproś do wspólnej jazdy",
 "Invită la mers împreună"
 ],
+"Itinéraire": [
+"Route",
+"Trasa",
+"Traseu"
+],
 "Itinéraire impossible (connexion Internet ?)": [
 "No route (Internet connection?)",
 "Nie można wyznaczyć trasy (brak internetu?)",
 "Traseu imposibil (conexiune la internet?)"
+],
+"J'ai rechargé à 100 %": [
+"I charged to 100 %",
+"Naładowałem do 100 %",
+"Am încărcat la 100 %"
+],
+"Jamais testée sur une vraie chute : elle peut rater une chute ou ": [
+"Never tested on a real fall: it may miss a fall or ",
+"Nietestowane przy prawdziwym upadku: może go przeoczyć lub ",
+"Netestată pe o cădere reală: poate rata o cădere sau "
 ],
 "Je suis à côté : enregistrer": [
 "I'm next to it: save",
@@ -539,6 +804,16 @@ const TEXT = {
 "Dzień",
 "Zi"
 ],
+"Km trot.": [
+"Scooter km",
+"Km hul.",
+"Km trot."
+],
+"LOCAL": [
+"LOCAL",
+"LOKALNY",
+"LOCAL"
+],
 "La position est retenue dès que tu roules avec la trottinette connectée ": [
 "The position is saved when you ride with the scooter connected ",
 "Pozycja jest zapisywana, gdy jedziesz z podłączoną hulajnogą ",
@@ -548,6 +823,11 @@ const TEXT = {
 "The file contains your rides and friend code: do not share it.",
 "Plik zawiera Twoje trasy i kod znajomego: nie udostępniaj go.",
 "Fișierul conține cursele și codul tău de prieten: nu îl distribui."
+],
+"Le tracé du trajet apparaîtra ici": [
+"Your ride track will appear here",
+"Tu pojawi się ślad trasy",
+"Traseul va apărea aici"
 ],
 "Les réglages et le profil actuels seront remplacés. Les trajets seront ajoutés.": [
 "Current settings and profile will be replaced. Rides will be added.",
@@ -604,6 +884,11 @@ const TEXT = {
 "Zaktualizowano: ",
 "Actualizat: "
 ],
+"Mode trot.": [
+"Scooter mode",
+"Tryb hul.",
+"Mod trot."
+],
 "Modifier mon profil": [
 "Edit my profile",
 "Edytuj mój profil",
@@ -619,10 +904,20 @@ const TEXT = {
 "Moja grupa",
 "Grupul meu"
 ],
+"Mon modèle de KuKirin": [
+"My KuKirin model",
+"Mój model KuKirin",
+"Modelul meu KuKirin"
+],
 "Moyenne": [
 "Average",
 "Średnia",
 "Medie"
+],
+"NO": [
+"NW",
+"NW",
+"NV"
 ],
 "Non": [
 "No",
@@ -644,10 +939,20 @@ const TEXT = {
 "Numer bliskiej osoby",
 "Numărul persoanei de contact"
 ],
+"Oublier la trottinette": [
+"Forget scooter",
+"Zapomnij hulajnogę",
+"Uită trotineta"
+],
 "Oui": [
 "Yes",
 "Tak",
 "Da"
+],
+"PAUSE": [
+"PAUSE",
+"PAUZA",
+"PAUZĂ"
 ],
 "Partager mon code ami": [
 "Share my friend code",
@@ -663,6 +968,11 @@ const TEXT = {
 "Pause",
 "Pauza",
 "Pauză"
+],
+"Pente": [
+"Slope",
+"Nachylenie",
+"Pantă"
 ],
 "Personne pour l'instant.": [
 "Nobody for now.",
@@ -709,10 +1019,20 @@ const TEXT = {
 "Prywatna. Utwórz profil (zakładka Profil), aby móc ją udostępnić.",
 "Privată. Creează-ți profilul (fila Profil) ca să o poți partaja."
 ],
+"Proche à prévenir : ": [
+"Emergency contact: ",
+"Osoba do powiadomienia: ",
+"Persoana de contact: "
+],
 "Profil": [
 "Profile",
 "Profil",
 "Profil"
+],
+"Précision GPS": [
+"GPS accuracy",
+"Dokładność GPS",
+"Precizie GPS"
 ],
 "Pseudo": [
 "Nickname",
@@ -733,6 +1053,36 @@ const TEXT = {
 "Leave the group",
 "Opuść grupę",
 "Părăsește grupul"
+],
+"RALENTIS": [
+"SLOW DOWN",
+"ZWOLNIJ",
+"ÎNCETINEȘTE"
+],
+"RECHERCHE GPS": [
+"SEARCHING GPS",
+"SZUKANIE GPS",
+"SE CAUTĂ GPS"
+],
+"REPRENDRE": [
+"RESUME",
+"WZNÓW",
+"CONTINUĂ"
+],
+"RETROUVER MA TROTT.": [
+"FIND MY SCOOTER",
+"ZNAJDŹ HULAJNOGĘ",
+"GĂSEȘTE TROTINETA"
+],
+"Ralentis.": [
+"Slow down.",
+"Zwolnij.",
+"Încetinește."
+],
+"Recentrer": [
+"Recentre",
+"Wyśrodkuj",
+"Recentrează"
 ],
 "Recherche de l'itinéraire…": [
 "Finding a route…",
@@ -799,6 +1149,16 @@ const TEXT = {
 "Ustawienia",
 "Setări"
 ],
+"Réinitialiser les cases du compteur": [
+"Reset dashboard boxes",
+"Przywróć pola licznika",
+"Resetează casetele"
+],
+"SO": [
+"SW",
+"SW",
+"SV"
+],
 "Safari ne sait pas se connecter en Bluetooth. Installe le navigateur gratuit « Bluefy » depuis l’App Store et ouvre-y cette même adresse. Sans lui, la vitesse vient du GPS.": [
 "Safari can't connect over Bluetooth. Install the free \"Bluefy\" browser from the App Store and open this same address in it. Without it, speed comes from GPS.",
 "Safari nie łączy się przez Bluetooth. Zainstaluj z App Store darmową przeglądarkę „Bluefy” i otwórz w niej ten sam adres. Bez niej prędkość pochodzi z GPS.",
@@ -839,6 +1199,16 @@ const TEXT = {
 "Pamięć pełna: usuń stare trasy",
 "Spațiu plin: șterge curse vechi"
 ],
+"Style du compteur": [
+"Speedometer style",
+"Styl licznika",
+"Stilul vitezometrului"
+],
+"Supprimer": [
+"Delete",
+"Usuń",
+"Șterge"
+],
 "Supprimer ce trajet": [
 "Delete this ride",
 "Usuń tę trasę",
@@ -859,6 +1229,36 @@ const TEXT = {
 "Usunąć mój profil?",
 "Ștergi profilul?"
 ],
+"Sur iPhone, c’est toi qui confirmes l’envoi du SMS.": [
+"On iPhone, you confirm sending the text message yourself.",
+"Na iPhonie sam potwierdzasz wysłanie SMS-a.",
+"Pe iPhone, confirmi tu trimiterea SMS-ului."
+],
+"Sur iPhone, le Bluetooth passe par le navigateur Bluefy (KuKirin G2 seulement). Sans lui, la vitesse vient du GPS.": [
+"On iPhone, Bluetooth needs the Bluefy browser (KuKirin G2 only). Without it, speed comes from GPS.",
+"Na iPhonie Bluetooth wymaga przeglądarki Bluefy (tylko KuKirin G2). Bez niej prędkość pochodzi z GPS.",
+"Pe iPhone, Bluetooth-ul trece prin browserul Bluefy (doar KuKirin G2). Fără el, viteza vine de la GPS."
+],
+"TERMINER": [
+"FINISH",
+"ZAKOŃCZ",
+"TERMINĂ"
+],
+"TOUCHE ICI POUR ARRÊTER": [
+"TAP HERE TO STOP",
+"DOTKNIJ, ABY ZATRZYMAĆ",
+"ATINGE PENTRU OPRIRE"
+],
+"TRAJET": [
+"RIDE",
+"TRASA",
+"CURSĂ"
+],
+"TROTTINETTE": [
+"SCOOTER",
+"HULAJNOGA",
+"TROTINETĂ"
+],
 "Ta phrase (facultatif)": [
 "Your tagline (optional)",
 "Twoje hasło (opcjonalnie)",
@@ -869,10 +1269,20 @@ const TEXT = {
 "Czas jazdy",
 "Timp de mers"
 ],
+"Tension trot.": [
+"Scooter volt.",
+"Napięcie hul.",
+"Tensiune trot."
+],
 "Terminer": [
 "Finish",
 "Zakończ",
 "Termină"
+],
+"Terminer le trajet ?": [
+"Finish the ride?",
+"Zakończyć trasę?",
+"Închei cursa?"
 ],
 "Tes amis actuels ne verront plus tes nouvelles données. Ce qu'ils ont déjà reçu peut rester sur leur téléphone.": [
 "Your current friends will no longer see your new data. What they already received may stay on their phones.",
@@ -889,10 +1299,25 @@ const TEXT = {
 "Test alarmu",
 "Test de alertă"
 ],
-"Thème nuit automatique": [
-"Automatic night theme",
-"Automatyczny motyw nocny",
-"Temă de noapte automată"
+"Tester l'alerte (rien n'est envoyé)": [
+"Test the alert (nothing is sent)",
+"Przetestuj alarm (nic nie zostanie wysłane)",
+"Testează alerta (nu se trimite nimic)"
+],
+"Thème": [
+"Theme",
+"Motyw",
+"Temă"
+],
+"Thème automatique (Nuit après le coucher du soleil, Jour sinon)": [
+"Automatic theme (dark after sunset, light otherwise)",
+"Motyw automatyczny (noc po zachodzie, w dzień jasny)",
+"Temă automată (noapte după apus, zi în rest)"
+],
+"Ton modèle de KuKirin": [
+"Your KuKirin model",
+"Twój model KuKirin",
+"Modelul tău KuKirin"
 ],
 "Total": [
 "Total",
@@ -908,6 +1333,11 @@ const TEXT = {
 "Tap to change. The shared track hides the first and last 200 metres.",
 "Dotknij, aby zmienić. Udostępniany ślad ukrywa pierwsze i ostatnie 200 metrów.",
 "Atinge pentru a schimba. Traseul partajat ascunde primii și ultimii 200 de metri."
+],
+"Touche une ligne quand c'est fait. Compté sur les trajets ": [
+"Tap a line when done. Counted on saved rides; ",
+"Dotknij wiersza po wykonaniu. Liczone z zapisanych tras; ",
+"Atinge un rând când e gata. Calculat din cursele salvate; "
 ],
 "Tourne ": [
 "Turn ",
@@ -929,6 +1359,11 @@ const TEXT = {
 "Trasa za krótka: nie zapisano",
 "Cursă prea scurtă: nesalvată"
 ],
+"Trajet trot.": [
+"Scooter trip",
+"Trasa hul.",
+"Cursă trot."
+],
 "Trajets": [
 "Rides",
 "Trasy",
@@ -939,10 +1374,25 @@ const TEXT = {
 "Trasy publiczne",
 "Curse publice"
 ],
+"Trottinette (Bluetooth)": [
+"Scooter (Bluetooth)",
+"Hulajnoga (Bluetooth)",
+"Trotinetă (Bluetooth)"
+],
 "Trottinette déconnectée": [
 "Scooter disconnected",
 "Hulajnoga rozłączona",
 "Trotinetă deconectată"
+],
+"Trottinette oubliée": [
+"Scooter forgotten",
+"Hulajnoga zapomniana",
+"Trotinetă uitată"
+],
+"Trottinette pas encore connectée": [
+"Scooter not connected yet",
+"Hulajnoga jeszcze niepołączona",
+"Trotineta nu este încă conectată"
 ],
 "Tu es arrivé": [
 "You have arrived",
@@ -959,35 +1409,95 @@ const TEXT = {
 "Jesteś widoczny",
 "Ești vizibil"
 ],
+"VITESSE · 2 DERNIÈRES MIN": [
+"SPEED · LAST 2 MIN",
+"PRĘDKOŚĆ · OSTATNIE 2 MIN",
+"VITEZĂ · ULTIMELE 2 MIN"
+],
+"Vibrer à l'alerte": [
+"Vibrate on alert",
+"Wibracja przy alercie",
+"Vibrație la alertă"
+],
+"Vitesse trot.": [
+"Scooter speed",
+"Prędkość hul.",
+"Viteză trot."
+],
+"Voir mes trajets": [
+"See my rides",
+"Zobacz trasy",
+"Vezi cursele"
+],
 "Vue ": [
 "Seen ",
 "Widziana: ",
 "Văzută "
+],
+"aucun": [
+"none",
+"brak",
+"niciunul"
+],
+"enregistrés ; la notice passe avant.": [
+"the manual comes first.",
+"instrukcja ma pierwszeństwo.",
+"manualul are prioritate."
+],
+"km/h": [
+"km/h",
+"km/h",
+"km/h"
+],
+"la donnée ; toucher le compteur change son style.": [
+"its value; tap the speedometer to change its style.",
+"dane; dotknij licznika, aby zmienić styl.",
+"datele; atinge vitezometrul pentru a schimba stilul."
 ],
 "ou que tu termines un trajet. Tu peux aussi l'enregistrer maintenant.": [
 "or finish a ride. You can also save it now.",
 "lub kończysz trasę. Możesz też zapisać ją teraz.",
 "sau termini o cursă. O poți salva și acum."
 ],
+"se tromper. Ne compte pas uniquement dessus. Elle marche quand l’appli est à l’écran.": [
+"or raise a false alarm. Don't rely on it alone. It works while the app is on screen.",
+"się pomylić. Nie polegaj tylko na tym. Działa, gdy aplikacja jest na ekranie.",
+"se poate înșela. Nu te baza doar pe ea. Funcționează cât timp aplicația este pe ecran."
+],
 "sur le compteur.": [
 "on the dashboard.",
 "na liczniku.",
 "pe bord."
 ],
-"À faire maintenant": [
-"Due now",
-"Do zrobienia teraz",
-"De făcut acum"
+"© les contributeurs OpenStreetMap": [
+"© OpenStreetMap contributors",
+"© autorzy OpenStreetMap",
+"© contribuitorii OpenStreetMap"
+],
+"À FAIRE": [
+"DUE",
+"DO ZROBIENIA",
+"DE FĂCUT"
 ],
 "À proximité": [
 "Nearby",
 "W pobliżu",
 "În apropiere"
 ],
+"Échelle du compteur (km/h)": [
+"Speedometer scale (km/h)",
+"Skala licznika (km/h)",
+"Scara vitezometrului (km/h)"
+],
 "Économisé vs voiture": [
 "Saved vs car",
 "Oszczędność vs auto",
 "Economisit față de mașină"
+],
+"Écran toujours allumé": [
+"Keep screen on",
+"Ekran zawsze włączony",
+"Ecran mereu aprins"
 ],
 "à droite": [
 "right",

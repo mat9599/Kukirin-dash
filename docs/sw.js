@@ -1,5 +1,5 @@
 /* Réseau d'abord (pour recevoir les mises à jour), copie locale si pas d'Internet. */
-const FILES = ['./', 'index.html', 'app.js', 'proto.js', 'extras.js', 'lang.js', 'manifest.webmanifest', 'icon180.png', 'icon512.png'];
+const FILES = ['./', 'index.html', 'app.js', 'dash.js', 'proto.js', 'extras.js', 'lang.js', 'manifest.webmanifest', 'icon180.png', 'icon512.png', 'fonts/r400.woff', 'fonts/r700.woff', 'fonts/c700.woff', 'fonts/c700i.woff'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open('kk').then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

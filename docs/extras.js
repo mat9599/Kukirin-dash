@@ -15,8 +15,9 @@ let guide = null, reroutedAt = 0;
 async function findRoute(from, to) {
   const r = (await (await fetch(`https://routing.openstreetmap.de/routed-bike/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?steps=true&overview=full&geometries=geojson`)).json()).routes[0];
   return { to, km: r.distance / 1000, minutes: r.duration / 60, path: r.geometry.coordinates.map(c => [c[1], c[0]]),
-    steps: r.legs[0].steps.map(s => ({ lat: s.maneuver.location[1], lon: s.maneuver.location[0], type: s.maneuver.type, modifier: s.maneuver.modifier, length: s.distance })) };
+    steps: r.legs[0].steps.map(s => ({ lat: s.maneuver.location[1], lon: s.maneuver.location[0], type: s.maneuver.type, modifier: s.maneuver.modifier, name: s.name || '', length: s.distance })) };
 }
+const turnAngle = s => TURNS[s.modifier] || 0;
 function startGuide(route) { guide = { route, next: route.steps.length > 1 ? 1 : 0, distance: NaN, closest: Infinity, said: -1, close: -1 }; }
 function follow(lat, lon) {
   if (!guide) return;
@@ -32,11 +33,6 @@ function follow(lat, lon) {
     findRoute({ lat, lon }, g.route.to).then(r => { if (guide === g) { startGuide(r); say(t('Nouvel itinéraire.')); } }).catch(() => {});
   }
 }
-function guideText() {
-  if (!guide) return '';
-  return distanceText(guide.distance || 0) + ' · ' + phrase(guide.route.steps[guide.next]);
-}
-
 /* ---------- Autonomie ---------- */
 const autonomy = () => store.get('autonomy', 35);
 const batteryPercent = () => Date.now() - scooter.at < 60000 && scooter.voltage ? Math.max(0, Math.min(100, (scooter.voltage - 39) / 15.6 * 100)) : null;
@@ -49,7 +45,7 @@ function reach(km, range) {
 }
 function offerRoute(route, label) {
   modal(t("Est-ce que j'arrive ?"), el('div', {}, el('p', {}, label), el('p', {}, num(route.km) + t(' km · environ ') + Math.round(route.minutes) + ' min'),
-    el('p', {}, t('Autonomie restante estimée : ') + Math.round(rangeKm()) + ' km'), el('p', {}, reach(route.km, rangeKm())), note(t('\n\nItinéraire vélo © contributeurs OpenStreetMap.').trim())),
+    el('p', {}, t('Autonomie restante estimée : ') + Math.round(rangeKm()) + ' km'), el('p', {}, reach(route.km, rangeKm())), el('p', {}, t('\n\nItinéraire vélo © contributeurs OpenStreetMap.').trim())),
   [[t('Guider sur le compteur'), () => { startGuide(route); say(t("C'est parti. ") + num(route.km) + t(' kilomètres.')); follow(pos.lat, pos.lon); tab = 0; render(); }, true],
     ['Apple Plans', () => location.href = `https://maps.apple.com/?daddr=${route.to.lat},${route.to.lon}`], [t('Fermer'), null]]);
 }
@@ -100,8 +96,15 @@ function night(ms, lat, lon) {
 const THEMES = ['Sport', 'Nuit', 'Jour'];
 function applyTheme() {
   let theme = store.get('theme', 0);
-  if (store.get('autoTheme', false)) theme = night(Date.now(), pos ? pos.lat : undefined, pos ? pos.lon : 0) ? 1 : 2;
-  document.documentElement.dataset.theme = theme;
+  if (store.get('autoTheme', false)) theme = night(Date.now(), pos ? pos.lat : undefined, pos ? pos.lon : 0) ? 0 : 2;
+  if (S.theme === theme && S.index === store.get('accent', 0)) return;
+  S = styleOf(theme, store.get('accent', 0)); S.theme = theme; S.index = store.get('accent', 0);
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  for (const k of ['bg', 'card', 'stroke', 'text', 'muted', 'accent', 'onAccent']) root.style.setProperty('--' + k, S[k]);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = S.bg;
+  if (document.querySelector('#nav button')) drawNavBar();
 }
 
 /* ---------- Chute ---------- */
@@ -159,23 +162,16 @@ function raiseAlarm(test) {
   };
   alarm = setInterval(tick, 1000); tick();
 }
+function askContact(enable) {
+  const input = el('input', { type: 'text', inputmode: 'tel', placeholder: t('Numéro du proche à prévenir'), value: store.get('contact', '') });
+  modal(t('Qui prévenir ?'), input, [[t('Enregistrer'), () => { const n = input.value.replace(/[^0-9+]/g, ''); if (n) { store.set('contact', n); if (enable) store.set('fall', true); render(); } }, true], [t('Annuler'), null]]);
+}
 async function toggleFall() {
   if (store.get('fall', false)) { store.set('fall', false); return render(); }
   if (!await allowMotion()) return toast(t('Capteur de mouvement refusé'));
-  const input = el('input', { type: 'text', inputmode: 'tel', placeholder: t('Numéro du proche à prévenir'), value: store.get('contact', '') });
-  modal(t('Qui prévenir ?'), input, [[t('Enregistrer'), () => { const n = input.value.replace(/[^0-9+]/g, ''); if (n) { store.set('contact', n); store.set('fall', true); render(); } }, true], [t('Annuler'), null]]);
+  askContact(true);
 }
 
-/* ---------- Courbe de vitesse et CSV ---------- */
-function speeds(points) {
-  const out = [];
-  for (let i = 1; i < points.length; i++) { const dt = points[i][2] - points[i - 1][2]; if (dt > 0 && dt < 20000) out.push(Math.min(120, meters(points[i - 1][0], points[i - 1][1], points[i][0], points[i][1]) * 3600 / dt)); }
-  return out;
-}
-function chart(points) {
-  const v = speeds(points), s = svg('svg', { class: 'track', viewBox: '0 0 100 100', preserveAspectRatio: 'none' });
-  if (v.length > 1) { const max = Math.max(...v, 5); s.append(svg('polyline', { points: v.map((y, i) => i * 100 / (v.length - 1) + ',' + (100 - y / max * 95)).join(' '), fill: 'none', stroke: '#ff6a00', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' })); }
-  return s;
-}
+/* ---------- CSV ---------- */
 const csv = x => 'heure_utc,latitude,longitude\n' + x.points.map(p => new Date(p[2] || x.start).toISOString() + ',' + p[0] + ',' + p[1]).join('\n') + '\n';
 if (typeof module !== 'undefined') module.exports = { night, fallDetector };
