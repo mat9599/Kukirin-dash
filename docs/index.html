@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<title>KuKirin Dash</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="KuKirin">
+<meta name="theme-color" content="#0d0d0f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon180.png">
+<style>
+:root{--bg:#0d0d0f;--card:#18181c;--line:#2c2c33;--text:#f4f4f5;--muted:#9a9aa5;--accent:#ff6a00;--good:#35c76f;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,system-ui,sans-serif;height:100dvh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+main{flex:1;overflow-y:auto;padding:14px;min-height:0}
+main.map{padding:0;position:relative;overflow:hidden}
+nav{display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--muted);font-size:11px;padding:10px 0;min-height:52px}
+nav button.on{color:var(--accent);font-weight:700}
+button.b{display:block;width:100%;min-height:46px;margin-top:8px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:4px;font-size:15px;font-weight:700;padding:8px}
+button.b.fill{background:var(--accent);color:#101010;border-color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:12px 14px;margin-top:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.grid .card{margin:0}
+.row{display:flex;gap:6px}.row>*{flex:1}
+.label{font-size:12px;color:var(--muted)}.value{font-size:20px;font-weight:700}
+h1{display:inline-block;background:var(--accent);color:#101010;font-size:20px;padding:4px 14px;transform:skewX(-8deg)}
+h2{color:var(--accent);font-size:17px;margin-top:18px}
+p{font-size:14px;margin-top:8px;line-height:1.4}p.muted{color:var(--muted);font-size:13px}
+#speed{font-size:min(38vw,22vh);font-weight:800;line-height:1;text-align:center;font-variant-numeric:tabular-nums;margin-top:2vh}
+.unit{text-align:center;color:var(--accent);font-weight:700}
+svg.arc{display:block;width:100%;max-height:8vh}
+svg.track{width:100%;height:170px;margin-top:8px}
+#map{position:absolute;inset:0;overflow:hidden;touch-action:none;background:#14161a}
+#tiles img{position:absolute;width:256px;height:256px;filter:invert(1) hue-rotate(180deg) brightness(.85)}
+#tiles,#layer{position:absolute;left:0;top:0;width:100%;height:100%}
+#mapbtns{position:absolute;right:10px;top:10px;width:118px}#mapbtns button{box-shadow:0 2px 8px #0008}
+#credit{position:absolute;left:4px;bottom:2px;font-size:10px;color:#bbb;background:#000a;padding:1px 4px}
+dialog{margin:auto;width:min(92vw,420px);max-height:85dvh;overflow-y:auto;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:18px}
+dialog::backdrop{background:#000b}
+input[type=text],select{width:100%;min-height:44px;margin-top:8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:8px;font-size:16px}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));background:#000e;border:1px solid var(--accent);border-radius:6px;padding:10px;text-align:center;display:none;z-index:20}
+.avatar{width:66px;height:66px;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;color:#101010;flex:none}
+:root[data-theme="1"]{--bg:#000;--card:#0e0e11;--line:#1f1f25;--text:#d8d8dc;--muted:#777781}
+:root[data-theme="2"]{--bg:#f4f4f5;--card:#fff;--line:#d9d9de;--text:#141417;--muted:#62626c;color-scheme:light}
+:root[data-theme="2"] #tiles img{filter:none}
+.photo{display:block;height:11vh;margin:0 auto;border-radius:6px}
+.turn{background:var(--accent);color:#101010;font-weight:800;border-radius:4px;padding:8px;text-align:center;margin-bottom:6px}
+#mapturn{position:absolute;left:10px;right:138px;top:10px}
+@media (orientation:landscape){#speed{font-size:min(24vw,44vh);margin:0}svg.arc{display:none}}
+</style>
+</head>
+<body>
+<main id="main"></main>
+<nav id="nav"></nav>
+<div id="toast"></div>
+<script src="lang.js"></script>
+<script src="proto.js"></script>
+<script src="extras.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
