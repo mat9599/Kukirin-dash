@@ -129,6 +129,16 @@ const TEXT = {
 "ZASIĘG",
 "AUTONOMIE"
 ],
+"Abonnements": [
+"Following",
+"Obserwowani",
+"Urmăriri"
+],
+"Abonnés": [
+"Followers",
+"Obserwujący",
+"Urmăritori"
+],
 "Accepter": [
 "Accept",
 "Akceptuj",
@@ -143,6 +153,11 @@ const TEXT = {
 "Turn on",
 "Włącz",
 "Activează"
+],
+"Activer la recherche par pseudo": [
+"Turn on nickname search",
+"Włącz wyszukiwanie po pseudonimie",
+"Activează căutarea după poreclă"
 ],
 "Activée": [
 "Enabled",
@@ -179,11 +194,6 @@ const TEXT = {
 "Dodaj aplikację do ekranu początkowego, aby iPhone zachował dane. Mimo to czasem rób kopię.",
 "Adaugă aplicația pe ecranul principal ca iPhone-ul să păstreze datele. Fă totuși o copie din când în când."
 ],
-"Ajouter un ami": [
-"Add a friend",
-"Dodaj znajomego",
-"Adaugă un prieten"
-],
 "Alerte KuKirin Dash : j'ai peut-être fait une chute en trottinette.": [
 "KuKirin Dash alert: I may have fallen off my scooter.",
 "Alarm KuKirin Dash: mogłem spaść z hulajnogi.",
@@ -198,11 +208,6 @@ const TEXT = {
 "Altitude",
 "Wysokość",
 "Altitudine"
-],
-"Amis": [
-"Friends",
-"Znajomi",
-"Prieteni"
 ],
 "Annonces activées.": [
 "Announcements on.",
@@ -278,6 +283,11 @@ const TEXT = {
 "No message will be sent.\n",
 "Żadna wiadomość nie zostanie wysłana.\n",
 "Nu se va trimite niciun mesaj.\n"
+],
+"Aucun profil trouvé avec ce pseudo.": [
+"No profile found with that nickname.",
+"Nie znaleziono profilu o tym pseudonimie.",
+"Niciun profil cu această poreclă."
 ],
 "Aucun trajet pour l'instant. Touche « Démarrer le trajet » ": [
 "No rides yet. Tap \"GO\" ",
@@ -439,15 +449,10 @@ const TEXT = {
 "Zmień numer",
 "Schimbă numărul"
 ],
-"Changer mon code": [
-"Change my code",
-"Zmień mój kod",
-"Schimbă codul"
-],
-"Changer mon code ?": [
-"Change my code?",
-"Zmienić mój kod?",
-"Schimbi codul?"
+"Chercher un pseudo": [
+"Search a nickname",
+"Szukaj pseudonimu",
+"Caută o poreclă"
 ],
 "Chiffres": [
 "Digits",
@@ -473,21 +478,6 @@ const TEXT = {
 "Kilometre leaderboard",
 "Ranking kilometrów",
 "Clasamentul kilometrilor"
-],
-"Code copié. Donne-le seulement à des amis.": [
-"Code copied. Only give it to friends.",
-"Kod skopiowany. Podawaj go tylko znajomym.",
-"Cod copiat. Dă-l doar prietenilor."
-],
-"Code invalide": [
-"Invalid code",
-"Nieprawidłowy kod",
-"Cod nevalid"
-],
-"Colle son code ami": [
-"Paste their friend code",
-"Wklej kod znajomego",
-"Lipește codul prietenului"
 ],
 "Compteur": [
 "Dash",
@@ -534,10 +524,10 @@ const TEXT = {
 "Kolor",
 "Culoare"
 ],
-"Crée ton profil pour comparer tes kilomètres avec tes amis et leur montrer les trajets de ton choix. Aucun compte ni mot de passe : tes amis t'ajoutent avec ton code.": [
-"Create your profile to compare your kilometres with friends and show them the rides you choose. No account or password: friends add you with your code.",
-"Utwórz profil, aby porównywać kilometry ze znajomymi i pokazywać im wybrane trasy. Bez konta i hasła: znajomi dodają Cię za pomocą Twojego kodu.",
-"Creează-ți profilul ca să compari kilometrii cu prietenii și să le arăți cursele alese de tine. Fără cont sau parolă: prietenii te adaugă cu codul tău."
+"Crée ton profil pour suivre d'autres pilotes, comparer vos kilomètres et montrer les trajets de ton choix. Aucun compte ni mot de passe.": [
+"Create your profile to follow other riders, compare distances and show the rides you choose. No account, no password.",
+"Utwórz profil, aby obserwować innych, porównywać kilometry i pokazywać wybrane trasy. Bez konta i hasła.",
+"Creează profilul ca să urmărești alți piloți, să comparați kilometrii și să arăți cursele alese. Fără cont și parolă."
 ],
 "Créer mon profil": [
 "Create my profile",
@@ -644,15 +634,20 @@ const TEXT = {
 "CZY DOJADĘ?",
 "AJUNG ACOLO?"
 ],
+"En attente de son profil…": [
+"Waiting for their profile…",
+"Czekam na profil…",
+"Se așteaptă profilul…"
+],
+"En attente de ta position : active la localisation": [
+"Waiting for your position: turn on location",
+"Czekam na położenie: włącz lokalizację",
+"Se așteaptă poziția: activează localizarea"
+],
 "En attente des autres…": [
 "Waiting for the others…",
 "Czekanie na pozostałych…",
 "Se așteaptă ceilalți…"
-],
-"En attente du profil de ": [
-"Waiting for the profile of ",
-"Oczekiwanie na profil ",
-"Se așteaptă profilul "
 ],
 "Enregistrer": [
 "Save",
@@ -668,11 +663,6 @@ const TEXT = {
 "Maintenance due: ",
 "Do przeglądu: ",
 "De verificat: "
-],
-"Envoyer": [
-"Send",
-"Wyślij",
-"Trimite"
 ],
 "Envoyer le SMS": [
 "Send the text message",
@@ -734,20 +724,10 @@ const TEXT = {
 "Godzina",
 "Ora"
 ],
-"Il disparaît de ton classement.": [
-"They disappear from your leaderboard.",
-"Zniknie z Twojego rankingu.",
-"Va dispărea din clasamentul tău."
-],
-"Il faut un pseudo": [
-"A nickname is required",
-"Wymagany pseudonim",
-"Este nevoie de o poreclă"
-],
-"Impossible d'ajouter ce code": [
-"This code can't be added",
-"Nie można dodać tego kodu",
-"Codul nu poate fi adăugat"
+"Il faut un pseudo d'au moins 2 lettres": [
+"Nickname needs at least 2 letters",
+"Pseudonim musi mieć co najmniej 2 litery",
+"Porecla trebuie să aibă cel puțin 2 litere"
 ],
 "Impossible de lire cette photo": [
 "Could not read this photo",
@@ -809,6 +789,11 @@ const TEXT = {
 "Km hul.",
 "Km trot."
 ],
+"L'autre téléphone doit aussi toucher Carte, Groupe puis Activer.": [
+"The other phone must also tap Map, Group, then Turn on.",
+"Na drugim telefonie też trzeba otworzyć Mapę, Grupę i włączyć.",
+"Și pe celălalt telefon trebuie: Hartă, Grup, apoi Activează."
+],
 "LOCAL": [
 "LOCAL",
 "LOKALNY",
@@ -819,10 +804,15 @@ const TEXT = {
 "Pozycja jest zapisywana, gdy jedziesz z podłączoną hulajnogą ",
 "Poziția se salvează când mergi cu trotineta conectată "
 ],
-"Le fichier contient tes trajets et ton code ami : ne le partage pas.": [
-"The file contains your rides and friend code: do not share it.",
-"Plik zawiera Twoje trasy i kod znajomego: nie udostępniaj go.",
-"Fișierul conține cursele și codul tău de prieten: nu îl distribui."
+"Le code ami est remplacé par la recherche par pseudo et des abonnés.": [
+"The friend code is replaced by nickname search and followers.",
+"Kod znajomego zastąpiono wyszukiwaniem po pseudonimie i obserwującymi.",
+"Codul de prieten este înlocuit cu căutarea după poreclă și urmăritori."
+],
+"Le fichier contient tes trajets et les clés de ton profil : ne le partage pas.": [
+"The file contains your rides and your profile keys: do not share it.",
+"Plik zawiera Twoje trasy i klucze profilu: nie udostępniaj go.",
+"Fișierul conține cursele și cheile profilului: nu îl distribui."
 ],
 "Le tracé du trajet apparaîtra ici": [
 "Your ride track will appear here",
@@ -833,6 +823,11 @@ const TEXT = {
 "Current settings and profile will be replaced. Rides will be added.",
 "Obecne ustawienia i profil zostaną zastąpione. Trasy zostaną dodane.",
 "Setările și profilul actuale vor fi înlocuite. Cursele vor fi adăugate."
+],
+"Les trajets se rendent publics un par un dans l'onglet Trajets.": [
+"Rides are made public one by one in the Rides tab.",
+"Trasy upublicznia się po kolei w zakładce Trasy.",
+"Cursele se fac publice una câte una în fila Curse."
 ],
 "Les utilisateurs de KuKirin Dash à moins de 2 km verront ton modèle et ta position approximative (environ 100 m), sans ton nom. Ta position exacte n'est partagée qu'avec un groupe que tu acceptes.\n\nÉvite de l'activer chez toi. Tu redeviens invisible à la fermeture de l'appli.": [
 "KuKirin Dash users within 2 km will see your model and your approximate position (about 100 m), without your name. Your exact position is only shared with a group you accept.\n\nAvoid turning this on at home. You become invisible again when you close the app.",
@@ -894,11 +889,6 @@ const TEXT = {
 "Edytuj mój profil",
 "Editează profilul"
 ],
-"Mon code ami": [
-"My friend code",
-"Mój kod znajomego",
-"Codul meu de prieten"
-],
 "Mon groupe": [
 "My group",
 "Moja grupa",
@@ -918,6 +908,11 @@ const TEXT = {
 "NW",
 "NW",
 "NV"
+],
+"Ne plus suivre": [
+"Unfollow",
+"Przestań obserwować",
+"Nu mai urmări"
 ],
 "Non": [
 "No",
@@ -954,11 +949,6 @@ const TEXT = {
 "PAUZA",
 "PAUZĂ"
 ],
-"Partager mon code ami": [
-"Share my friend code",
-"Udostępnij mój kod",
-"Trimite codul meu de prieten"
-],
 "Pas encore de position GPS": [
 "No GPS position yet",
 "Brak pozycji GPS",
@@ -973,6 +963,11 @@ const TEXT = {
 "Slope",
 "Nachylenie",
 "Pantă"
+],
+"Personne ne te suit pour l'instant.": [
+"Nobody follows you yet.",
+"Jeszcze nikt cię nie obserwuje.",
+"Încă nu te urmărește nimeni."
 ],
 "Personne pour l'instant.": [
 "Nobody for now.",
@@ -993,11 +988,6 @@ const TEXT = {
 "Unknown position",
 "Pozycja nieznana",
 "Poziție necunoscută"
-],
-"Pour vous voir tous les deux, chacun ajoute le code de l'autre. Les trajets se rendent publics un par un dans l'onglet Trajets.": [
-"To see each other, each of you adds the other's code. Rides are made public one by one in the Rides tab.",
-"Abyście widzieli się nawzajem, każdy dodaje kod drugiej osoby. Trasy upublicznia się pojedynczo w zakładce Trasy.",
-"Ca să vă vedeți reciproc, fiecare adaugă codul celuilalt. Cursele se fac publice una câte una în fila Curse."
 ],
 "Prends le rond-point": [
 "Take the roundabout",
@@ -1039,10 +1029,10 @@ const TEXT = {
 "Pseudonim",
 "Poreclă"
 ],
-"Public : visible par mes amis": [
-"Public: visible to my friends",
-"Publiczna: widoczna dla znajomych",
-"Publică: vizibilă prietenilor"
+"Public : visible par tous": [
+"Public: visible to everyone",
+"Publiczna: widoczna dla wszystkich",
+"Public: vizibil pentru toți"
 ],
 "Qui prévenir ?": [
 "Who to alert?",
@@ -1089,6 +1079,16 @@ const TEXT = {
 "Wyznaczanie trasy…",
 "Se caută traseul…"
 ],
+"Recherche impossible (connexion Internet ?)": [
+"Search failed (Internet connection?)",
+"Nie można wyszukać (brak internetu?)",
+"Căutare imposibilă (conexiune la internet?)"
+],
+"Recherche…": [
+"Searching…",
+"Wyszukiwanie…",
+"Se caută…"
+],
 "Record de vitesse": [
 "Top speed record",
 "Rekord prędkości",
@@ -1118,21 +1118,6 @@ const TEXT = {
 "Restore a backup",
 "Przywróć kopię",
 "Restaurează o copie"
-],
-"Retirer": [
-"Remove",
-"Usuń",
-"Elimină"
-],
-"Retirer cet ami": [
-"Remove this friend",
-"Usuń tego znajomego",
-"Elimină acest prieten"
-],
-"Retirer cet ami ?": [
-"Remove this friend?",
-"Usunąć tego znajomego?",
-"Elimini acest prieten?"
 ],
 "Retirer ma photo": [
 "Remove my photo",
@@ -1179,11 +1164,6 @@ const TEXT = {
 "Trzymaj się ",
 "Ține "
 ],
-"Seules les personnes à qui tu donnes ton code voient ton profil. Tes trajets restent privés tant que tu ne les rends pas publics.": [
-"Only people you give your code to can see your profile. Your rides stay private until you make them public.",
-"Twój profil widzą tylko osoby, którym podasz kod. Trasy pozostają prywatne, dopóki ich nie upublicznisz.",
-"Doar persoanele cărora le dai codul îți văd profilul. Cursele rămân private până le faci publice."
-],
 "Si tu acceptes, vous verrez chacun la position exacte de l'autre, ainsi que celle des autres membres du groupe.": [
 "If you accept, you will see each other's exact position, as well as that of the other group members.",
 "Jeśli zaakceptujesz, będziecie widzieć nawzajem swoje dokładne położenie, a także położenie pozostałych członków grupy.",
@@ -1203,6 +1183,16 @@ const TEXT = {
 "Speedometer style",
 "Styl licznika",
 "Stilul vitezometrului"
+],
+"Suivre": [
+"Follow",
+"Obserwuj",
+"Urmărește"
+],
+"Suivre en retour": [
+"Follow back",
+"Obserwuj też",
+"Urmărește înapoi"
 ],
 "Supprimer": [
 "Delete",
@@ -1264,6 +1254,11 @@ const TEXT = {
 "Twoje hasło (opcjonalnie)",
 "Deviza ta (opțional)"
 ],
+"Tape au moins 2 lettres": [
+"Type at least 2 letters",
+"Wpisz co najmniej 2 litery",
+"Scrie cel puțin 2 litere"
+],
 "Temps roulé": [
 "Riding time",
 "Czas jazdy",
@@ -1284,15 +1279,15 @@ const TEXT = {
 "Zakończyć trasę?",
 "Închei cursa?"
 ],
-"Tes amis actuels ne verront plus tes nouvelles données. Ce qu'ils ont déjà reçu peut rester sur leur téléphone.": [
-"Your current friends will no longer see your new data. What they already received may stay on their phones.",
-"Obecni znajomi nie zobaczą już Twoich nowych danych. To, co już otrzymali, może zostać na ich telefonach.",
-"Prietenii actuali nu îți vor mai vedea datele noi. Ce au primit deja poate rămâne pe telefoanele lor."
+"Tes données sont effacées du relais. Ce que d'autres ont déjà reçu peut rester sur leur téléphone.": [
+"Your data is erased from the relay. What others already received may stay on their phone.",
+"Twoje dane zostaną usunięte z przekaźnika. To, co inni już otrzymali, może zostać w ich telefonie.",
+"Datele tale sunt șterse din releu. Ce au primit alții poate rămâne pe telefonul lor."
 ],
-"Tes données sont effacées du relais. Ce que tes amis ont déjà reçu peut rester sur leur téléphone.": [
-"Your data is erased from the relay. What your friends already received may stay on their phones.",
-"Twoje dane zostaną usunięte z serwera. To, co znajomi już otrzymali, może zostać na ich telefonach.",
-"Datele tale sunt șterse de pe server. Ce au primit deja prietenii poate rămâne pe telefoanele lor."
+"Tes trajets déjà publics repassent en privé : à toi de les republier.": [
+"Your public rides become private again: share them again if you want.",
+"Twoje publiczne trasy znów stają się prywatne: udostępnij je ponownie.",
+"Cursele publice redevin private: publică-le din nou dacă vrei."
 ],
 "Test de l'alerte": [
 "Alert test",
@@ -1318,6 +1313,11 @@ const TEXT = {
 "Your KuKirin model",
 "Twój model KuKirin",
 "Modelul tău KuKirin"
+],
+"Ton profil (pseudo, photo, statistiques) sera visible par tous ceux qui cherchent ton pseudo. Tes trajets restent privés tant que tu ne les rends pas publics.": [
+"Your profile (nickname, photo, stats) will be visible to anyone who searches your nickname. Your rides stay private until you make them public.",
+"Twój profil (pseudonim, zdjęcie, statystyki) zobaczy każdy, kto wyszuka twój pseudonim. Trasy są prywatne, dopóki ich nie upublicznisz.",
+"Profilul tău (poreclă, fotografie, statistici) va fi vizibil oricui îți caută porecla. Cursele rămân private până le faci publice."
 ],
 "Total": [
 "Total",
@@ -1394,6 +1394,11 @@ const TEXT = {
 "Hulajnoga jeszcze niepołączona",
 "Trotineta nu este încă conectată"
 ],
+"Trouver des pilotes": [
+"Find riders",
+"Znajdź innych",
+"Găsește piloți"
+],
 "Tu es arrivé": [
 "You have arrived",
 "Jesteś na miejscu",
@@ -1409,6 +1414,21 @@ const TEXT = {
 "Jesteś widoczny",
 "Ești vizibil"
 ],
+"Tu le suis": [
+"You follow them",
+"Obserwujesz",
+"Îl urmărești"
+],
+"Tu ne suis personne pour l'instant.": [
+"You don't follow anyone yet.",
+"Jeszcze nikogo nie obserwujesz.",
+"Încă nu urmărești pe nimeni."
+],
+"Tu suis déjà trop de monde": [
+"You already follow too many people",
+"Obserwujesz już zbyt wiele osób",
+"Urmărești deja prea multe persoane"
+],
 "VITESSE · 2 DERNIÈRES MIN": [
 "SPEED · LAST 2 MIN",
 "PRĘDKOŚĆ · OSTATNIE 2 MIN",
@@ -1423,6 +1443,11 @@ const TEXT = {
 "Scooter speed",
 "Prędkość hul.",
 "Viteză trot."
+],
+"Voir le profil": [
+"View profile",
+"Zobacz profil",
+"Vezi profilul"
 ],
 "Voir mes trajets": [
 "See my rides",
@@ -1533,6 +1558,16 @@ const TEXT = {
 "✅ Round trip possible without charging.",
 "✅ Można jechać w obie strony bez ładowania.",
 "✅ Dus-întors posibil fără încărcare."
+],
+"✓ Position trouvée": [
+"✓ Position found",
+"✓ Znaleziono położenie",
+"✓ Poziție găsită"
+],
+"✓ Relais connecté": [
+"✓ Relay connected",
+"✓ Połączono z przekaźnikiem",
+"✓ Releu conectat"
 ],
 "❌ Pas assez de batterie : il manque environ ": [
 "❌ Not enough battery: short by about ",

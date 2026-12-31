@@ -70,8 +70,21 @@ function watch() {
   navigator.geolocation.watchPosition(located, e => { if (e.code === 1) toast(t('Autorise la position dans les réglages de l’iPhone')); },
     { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
 }
+/* La position du groupe : moins exigeante que celle du compteur, la plus précise des récentes. */
+let rideFix = null;
+function ridePosition(c) {
+  const now = Date.now();
+  if (c.accuracy > 500 || (rideFix && now - rideFix.at < 30000 && c.accuracy > rideFix.accuracy * 2 + 10)) return;
+  rideFix = { lat: c.latitude, lon: c.longitude, accuracy: c.accuracy, at: now };
+  ride.position(c.latitude, c.longitude);
+}
+/* Sans attendre le GPS précis (à l'intérieur, ou téléphone immobile). */
+function quickFix() {
+  if (navigator.geolocation) navigator.geolocation.getCurrentPosition(g => ridePosition(g.coords), () => { }, { enableHighAccuracy: false, maximumAge: 300000, timeout: 15000 });
+}
 function located(g) {
   const c = g.coords, now = g.timestamp || Date.now();
+  ridePosition(c);
   if (c.accuracy > 100) return;
   let kmh = c.speed !== null && c.speed >= 0 ? c.speed * 3.6 : last ? meters(last.lat, last.lon, c.latitude, c.longitude) * 3600 / Math.max(1, now - last.time) : 0;
   if (kmh < 1.5 || kmh > 120) kmh = 0;
@@ -86,7 +99,7 @@ function located(g) {
     else if (Math.abs(height - current.ref) >= 3) { const step = height - current.ref; if (step > 0) current.ascent = (current.ascent || 0) + step; else current.descent = (current.descent || 0) - step; current.ref = height; }
   }
   const point = { lat: c.latitude, lon: c.longitude, time: now };
-  if (c.accuracy <= 40) { pos = point; ride.position(c.latitude, c.longitude); }
+  if (c.accuracy <= 40) pos = point;
   if (current && !current.paused && c.accuracy <= 25) {
     const prev = current.last, dt = prev ? now - prev.time : 0;
     if (prev && dt > 0 && dt <= 10000 && kmh >= 2) {
@@ -385,7 +398,7 @@ function drawMapHud(w, h) {
 /* ---------- Rouler à plusieurs ---------- */
 const rough = m => Math.max(50, Math.round(m / 50) * 50);
 const ride = new Ride({
-  found(p) { if (!pos) return; const s = p.model + t(' détectée à environ ') + rough(meters(pos.lat, pos.lon, p.lat, p.lon)) + ' m'; toast(s); say(s); },
+  found(p) { const me = ride.here(); if (!me) return; const s = p.model + t(' détectée à environ ') + rough(meters(me.lat, me.lon, p.lat, p.lon)) + ' m'; toast(s); say(s); },
   invited(id, model) {
     say(model + t(" t'invite à rouler ensemble."));
     modal(model + t(" t'invite à rouler ensemble."), el('p', {}, t("Si tu acceptes, vous verrez chacun la position exacte de l'autre, ainsi que celle des autres membres du groupe.")),
@@ -398,16 +411,21 @@ const ride = new Ride({
 setInterval(() => { if (ride.on && tab === 1) drawMap(); }, 2000);
 function showRide() {
   if (!ride.on) return modal(t('Devenir visible ?'), el('p', {}, t("Les utilisateurs de KuKirin Dash à moins de 2 km verront ton modèle et ta position approximative (environ 100 m), sans ton nom. Ta position exacte n'est partagée qu'avec un groupe que tu acceptes.\n\nÉvite de l'activer chez toi. Tu redeviens invisible à la fermeture de l'appli.")),
-    [[t('Activer'), async () => { watch(); await ride.start('KuKirin ' + store.get('model', 'G2')); if (pos) ride.position(pos.lat, pos.lon); keepAwake(); render(); showRide(); }, true], [t('Annuler'), null]]);
+    [[t('Activer'), async () => { watch(); await ride.start('KuKirin ' + store.get('model', 'G2')); if (rideFix && Date.now() - rideFix.at < 600000) ride.position(rideFix.lat, rideFix.lon); quickFix(); keepAwake(); render(); showRide(); }, true], [t('Annuler'), null]]);
   const list = el('div');
   let shown = '';
   const fill = () => {
     const group = [...ride.members.values()], near = ride.nearby();
-    const d = p => pos ? meters(pos.lat, pos.lon, p.lat, p.lon) : 0;
-    const state = JSON.stringify([ride.online(), !!ride.group, !!pos, group.map(p => [p.id, Math.round(d(p))]), near.map(p => [p.id, rough(d(p)), ride.isInvited(p.id)])]);
+    const me = ride.here(), d = p => me ? meters(me.lat, me.lon, p.lat, p.lon) : 0;
+    const state = JSON.stringify([ride.online(), !!ride.group, !!me, group.map(p => [p.id, Math.round(d(p))]), near.map(p => [p.id, rough(d(p)), ride.isInvited(p.id)])]);
     if (state === shown) return;
     shown = state;
-    list.replaceChildren(txt(!ride.online() ? t('Connexion… (Internet nécessaire)') : !pos ? t('Attends que le GPS te trouve') : t('Tu es visible'), 14, 'muted'));
+    list.replaceChildren(
+      txt(ride.online() ? t('✓ Relais connecté') : t('Connexion… (Internet nécessaire)'), 14, 'muted'),
+      txt(me ? t('✓ Position trouvée') + (rideFix ? ' (± ' + Math.round(rideFix.accuracy) + ' m)' : '') : t('En attente de ta position : active la localisation'), 14, 'muted', false, 2));
+    if (ride.online() && me) list.append(txt(t('Tu es visible'), 14, '', true, 2));
+    list.append(txt(t("L'autre téléphone doit aussi toucher Carte, Groupe puis Activer."), 13, 'muted', false, 4));
+    if (!me) quickFix();
     if (ride.group) {
       list.append(txt(t('Mon groupe'), 17, 'accent', true, 10));
       if (!group.length) list.append(txt(t('En attente des autres…'), 14, '', false, 4));
@@ -452,7 +470,7 @@ function tripsPage(main) {
   main.append(button(t('‹ Mes trajets'), () => { openTrip = null; render(); }), txt(date(trip.start), 18, '', true, 14),
     ...stats([[t('Distance'), num(trip.distance / 1000, 2) + ' km'], [t('Temps roulé'), clockTime(trip.movingMs)], [t('Moyenne'), num(average) + ' km/h'], [t('Maximum'), num(trip.maxKmh) + ' km/h'],
       [t('Durée totale'), clockTime(end - trip.start)], [t('Dénivelé'), '+' + Math.round(trip.ascent || 0) + ' / −' + Math.round(trip.descent || 0) + ' m']]));
-  if (store.get('social', null)) main.append(button(shared ? t('Public : visible par mes amis') : t('Privé : visible par moi seul'), () => setPublic(trip.start, !shared), shared, 8), txt(t('Touche pour changer. Le tracé partagé cache les 200 premiers et derniers mètres.'), 12, 'muted', false, 4));
+  if (store.get('social', null)) main.append(button(shared ? t('Public : visible par tous') : t('Privé : visible par moi seul'), () => setPublic(trip.start, !shared), shared, 8), txt(t('Touche pour changer. Le tracé partagé cache les 200 premiers et derniers mètres.'), 12, 'muted', false, 4));
   else main.append(txt(t('Privé. Crée ton profil (onglet Profil) pour pouvoir le partager.'), 12, 'muted', false, 8));
   main.append(gap(chart(trip.points), 10), gap(track(trip.points), 10),
     row(10, button('Export GPX', () => shareFile('trajet.gpx', 'application/gpx+xml', gpx(trip)), true), button('Export CSV', () => shareFile('trajet.csv', 'text/csv', csv(trip)))),
@@ -473,10 +491,32 @@ async function shareFile(name, type, text) {
   const a = el('a', { href: URL.createObjectURL(file), download: name }); document.body.append(a); a.click(); a.remove();
 }
 
-/* ---------- Profil et amis ---------- */
+/* ---------- Profil, recherche et abonnés ---------- */
+const PUBLIC_NOTICE = 'Ton profil (pseudo, photo, statistiques) sera visible par tous ceux qui cherchent ton pseudo. Tes trajets restent privés tant que tu ne les rends pas publics.';
 const COLORS = ['#ff6a00', '#2e9bff', '#35c76f', '#b45cff', '#ff3d6e', '#ffc21a'];
 let friend = null, period = 0, syncing = false, syncAgain = false, syncFailed = false, syncedAt = 0;
-const friends = () => store.get('friends', []);
+let query = null, results = null, searching = false;
+/* Les profils que je suis (identifiants). Les anciens amis à code y sont repris. */
+function following() {
+  const old = store.get('friends', null);
+  if (old) {
+    const list = store.get('following', []);
+    for (const code of old) {
+      const uid = uidOfOldCode(code);
+      if (!uid || list.includes(uid)) continue;
+      list.push(uid);
+      const p = Social.readProfile(store.get('f_' + code, {}).profile);
+      if (p) store.set('fn_' + uid, p.name);
+      store.del('f_' + code);
+    }
+    store.set('following', list); store.del('friends');
+  }
+  return store.get('following', []);
+}
+const findable = () => store.get('findable', false);
+const tag = uid => ' #' + uid.slice(0, 4).toUpperCase();
+const cached = uid => Social.readProfile(store.get('f_' + uid, {}).profile);
+const nameOf = uid => (cached(uid) || {}).name || store.get('fn_' + uid, '?');
 function myProfile() {
   const me = store.get('profile', { name: '', phrase: '', color: 0 });
   return { updated: Date.now(), name: me.name, phrase: me.phrase, color: me.color, scooter: 'KuKirin ' + store.get('model', 'G2'), trips: trips.length,
@@ -485,23 +525,30 @@ function myProfile() {
 }
 async function syncFriends() {
   const me = store.get('social', null);
-  if (!me) return;
+  if (!me || !findable()) return;          // rien n'est publié sans accord
   if (syncing) { syncAgain = true; return; }
   syncing = true;
   try {
-    const profile = myProfile(), shown = store.get('public', []), erased = store.get('unshared', []);
+    const old = store.get('old_trips', null);
+    if (old) { await Social.eraseOld(me, old); store.del('old_trips'); }
+    const profile = myProfile(), shown = store.get('public', []), erased = store.get('unshared', []), left = store.get('unfollowed', []);
     const rides = trips.filter(x => shown.includes(x.start)).slice(0, 20).map(x => Social.shareable(x));
     profile.shared = rides.map(r => r.start);
-    const result = await Social.sync(me, profile, rides, erased, friends(), store.get('photo', null));
-    store.set('unshared', store.get('unshared', []).filter(x => !erased.includes(x)));
-    for (const [code, got] of Object.entries(result)) {
-      const p = Social.readProfile(got.profile);
-      if (!p || !friends().includes(code)) continue;
-      const old = store.get('f_' + code, {}), all = Object.assign(old.rides || {}, got.rides);
-      for (const id of Object.keys(all)) if (!p.shared.includes(Number(id))) delete all[id];
-      store.set('f_' + code, { profile: got.profile, rides: all, avatar: p.photo ? got.avatar || old.avatar : null });
+    const result = await Social.sync(me, profile, rides, erased, following(), left, store.get('listed', null), store.get('photo', null));
+    if (findable()) {
+      store.set('unshared', store.get('unshared', []).filter(x => !erased.includes(x)));
+      store.set('unfollowed', store.get('unfollowed', []).filter(x => !left.includes(x)));
+      store.set('listed', bucketOf(profile.name));
+      store.set('followers', result.followers);
+      for (const [uid, got] of Object.entries(result.followed)) {
+        const p = Social.readProfile(got.profile);
+        if (!p || !following().includes(uid)) continue;
+        const before = store.get('f_' + uid, {}), all = Object.assign(before.rides || {}, got.rides);
+        for (const id of Object.keys(all)) if (!p.shared.includes(Number(id))) delete all[id];
+        store.set('f_' + uid, { profile: got.profile, rides: all, avatar: p.photo ? got.avatar || before.avatar : null });
+      }
+      syncFailed = false; syncedAt = Date.now();
     }
-    syncFailed = false; syncedAt = Date.now();
   } catch (e) { syncFailed = true; }
   syncing = false;
   if (syncAgain) { syncAgain = false; syncFriends(); }
@@ -516,10 +563,11 @@ const kmFor = p => period === 0 ? p.totalKm : Date.now() - p.updated < (period =
 const profileStats = p => stats([[t('Total parcouru'), num(p.totalKm) + ' km'], [t('Trajets'), String(p.trips)], [t('Ces 7 jours'), num(p.weekKm) + ' km'], [t('Ces 30 jours'), num(p.monthKm) + ' km'], [t('Temps roulé'), clockTime(p.movingMs)], [t('Record de vitesse'), num(p.maxKmh) + ' km/h']]);
 function profilePage(main) {
   const me = store.get('social', null);
-  if (me && !syncing && !syncFailed && Date.now() - syncedAt > 60000) syncFriends();
-  const data = friend && store.get('f_' + friend, null);
+  if (me && findable() && !syncing && !syncFailed && Date.now() - syncedAt > 60000) syncFriends();
+  if (me && findable()) following();
+  const data = friend && following().includes(friend) && store.get('f_' + friend, null);
   if (data) {
-    const p = Social.readProfile(data.profile), rides = Object.values(data.rides).map(x => Social.readRide(x)).sort((a, b) => b.start - a.start);
+    const uid = friend, p = Social.readProfile(data.profile), rides = Object.values(data.rides).map(x => Social.readRide(x)).sort((a, b) => b.start - a.start);
     main.append(button(t('‹ Profil'), () => { friend = null; render(); }), header(p, data.avatar), ...profileStats(p), txt(t('Mis à jour : ') + date(p.updated), 12, 'muted', false, 8), txt(t('Trajets publics'), 18, 'accent', true, 18));
     if (!rides.length) main.append(txt(t('Aucun trajet public.'), 14, 'muted', false, 6));
     for (const r of rides) {
@@ -527,51 +575,117 @@ function profilePage(main) {
       if (r.path.length > 1) item.append(track(r.path, 180));
       main.append(item);
     }
-    main.append(button(t('Retirer cet ami'), () => confirmBox(t('Retirer cet ami ?'), t('Il disparaît de ton classement.'), () => removeFriend(friend)), false, 14));
+    main.append(button(t('Ne plus suivre'), () => unfollow(uid), false, 14));
     return;
   }
+  friend = null;
   main.append(banner(t('Profil')));
   if (!me) {
-    main.append(txt(t("Crée ton profil pour comparer tes kilomètres avec tes amis et leur montrer les trajets de ton choix. Aucun compte ni mot de passe : tes amis t'ajoutent avec ton code."), 15, '', false, 14),
-      txt(t('Seules les personnes à qui tu donnes ton code voient ton profil. Tes trajets restent privés tant que tu ne les rends pas publics.'), 13, 'muted', false, 10), button(t('Créer mon profil'), () => editProfile(true), true, 14));
+    main.append(txt(t("Crée ton profil pour suivre d'autres pilotes, comparer vos kilomètres et montrer les trajets de ton choix. Aucun compte ni mot de passe."), 15, '', false, 14),
+      txt(t(PUBLIC_NOTICE), 13, 'muted', false, 10), button(t('Créer mon profil'), () => editProfile(true), true, 14));
     return;
   }
   const mine = myProfile(), photo = store.get('photo', null);
+  const erase = () => confirmBox(t('Supprimer mon profil ?'), t("Tes données sont effacées du relais. Ce que d'autres ont déjà reçu peut rester sur leur téléphone."), deleteProfile);
   main.append(header(mine, photo), button(t('Modifier mon profil'), () => editProfile(false), false, 8), button(t('Choisir ma photo'), pickPhoto, false, 8));
   if (photo) main.append(button(t('Retirer ma photo'), () => { store.del('photo'); render(); syncFriends(); }, false, 8));
-  main.append(...profileStats(mine), txt(t('Classement des kilomètres'), 18, 'accent', true, 18), row(4, ...[t('Total'), t('7 jours'), t('30 jours')].map((l, i) => button(l, () => { period = i; render(); }, i === period))));
-  const all = [['', mine], ...friends().map(c => [c, Social.readProfile((store.get('f_' + c, {})).profile)]).filter(x => x[1])].sort((a, b) => kmFor(b[1]) - kmFor(a[1]));
-  all.forEach(([code, p], i) => {
-    const item = card(8, txt(`${i + 1}.  ${p.name}${code ? '' : t(' (moi)')}`, 16, code ? '' : 'accent', true), txt(num(kmFor(p)) + ' km', 20, '', true));
-    if (code) item.onclick = () => { friend = code; render(); };
+  if (!findable()) {
+    main.append(txt(t('Le code ami est remplacé par la recherche par pseudo et des abonnés.'), 15, '', true, 16), txt(t(PUBLIC_NOTICE), 13, 'muted', false, 8),
+      txt(t('Tes trajets déjà publics repassent en privé : à toi de les republier.'), 13, 'muted', false, 6), button(t('Activer la recherche par pseudo'), activate, true, 14), button(t('Supprimer mon profil'), erase, false, 8));
+    return;
+  }
+  const list = following(), followers = store.get('followers', {});
+  main.append(...profileStats(mine), txt(t('Trouver des pilotes'), 18, 'accent', true, 18), button(t('Chercher un pseudo'), askSearch, true, 8));
+  if (query !== null) showResults(main, list);
+  main.append(txt(t('Classement des kilomètres'), 18, 'accent', true, 18), row(4, ...[t('Total'), t('7 jours'), t('30 jours')].map((l, i) => button(l, () => { period = i; render(); }, i === period))));
+  const all = [['', mine], ...list.map(c => [c, cached(c)]).filter(x => x[1])].sort((a, b) => kmFor(b[1]) - kmFor(a[1]));
+  all.forEach(([uid, p], i) => {
+    const item = card(8, txt(`${i + 1}.  ${p.name}${uid ? '' : t(' (moi)')}`, 16, uid ? '' : 'accent', true), txt(num(kmFor(p)) + ' km', 20, '', true));
+    if (uid) item.onclick = () => { friend = uid; render(); };
     main.append(item);
   });
-  main.append(txt(t('Amis'), 18, 'accent', true, 18));
-  for (const c of friends()) if (!store.get('f_' + c, null)) main.append(txt(t('En attente du profil de ') + c.slice(0, 9) + '…', 14, 'muted', false, 6), button(t('Retirer'), () => removeFriend(c), false, 4));
-  main.append(button(t('Partager mon code ami'), shareCode, true, 8), button(t('Ajouter un ami'), addFriend, false, 8), button(syncing ? t('Actualisation…') : t('Actualiser'), () => { syncFailed = false; syncFriends(); render(); }, false, 8));
+  main.append(txt(t('Abonnements') + ' (' + list.length + ')', 18, 'accent', true, 18));
+  if (!list.length) main.append(txt(t("Tu ne suis personne pour l'instant."), 14, 'muted', false, 6));
+  for (const uid of list) {
+    main.append(txt(nameOf(uid) + tag(uid), 15, '', true, 8));
+    main.append(cached(uid) ? button(t('Voir le profil'), () => { friend = uid; render(); }, false, 4) : txt(t('En attente de son profil…'), 13, 'muted', false, 2));
+    main.append(button(t('Ne plus suivre'), () => unfollow(uid), false, 4));
+  }
+  const fans = Object.entries(followers);
+  main.append(txt(t('Abonnés') + ' (' + fans.length + ')', 18, 'accent', true, 18));
+  if (!fans.length) main.append(txt(t("Personne ne te suit pour l'instant."), 14, 'muted', false, 6));
+  for (const [uid, name] of fans) {
+    main.append(txt(name + tag(uid), 15, '', true, 8), list.includes(uid) ? txt(t('Tu le suis'), 13, 'muted', false, 2) : button(t('Suivre en retour'), () => followUser(uid, name), true, 4));
+  }
+  main.append(button(syncing ? t('Actualisation…') : t('Actualiser'), () => { syncFailed = false; syncFriends(); render(); }, false, 18));
   if (syncFailed) main.append(txt(t('Actualisation impossible (connexion Internet ?)'), 13, 'muted', false, 6));
-  main.append(txt(t("Pour vous voir tous les deux, chacun ajoute le code de l'autre. Les trajets se rendent publics un par un dans l'onglet Trajets."), 13, 'muted', false, 10),
-    button(t('Changer mon code'), () => confirmBox(t('Changer mon code ?'), t("Tes amis actuels ne verront plus tes nouvelles données. Ce qu'ils ont déjà reçu peut rester sur leur téléphone."), () => reset(true)), false, 18),
-    button(t('Supprimer mon profil'), () => confirmBox(t('Supprimer mon profil ?'), t('Tes données sont effacées du relais. Ce que tes amis ont déjà reçu peut rester sur leur téléphone.'), () => reset(false)), false, 8));
+  main.append(txt(t("Les trajets se rendent publics un par un dans l'onglet Trajets."), 13, 'muted', false, 10), button(t('Supprimer mon profil'), erase, false, 18));
 }
-function removeFriend(code) { store.set('friends', friends().filter(c => c !== code)); store.del('f_' + code); friend = null; render(); }
-async function reset(renew) {
+function showResults(main, list) {
+  if (searching) return main.append(txt(t('Recherche…'), 14, 'muted', false, 8));
+  if (!results) return main.append(txt(t('Recherche impossible (connexion Internet ?)'), 14, 'muted', false, 8));
+  const others = results.filter(c => c.uid !== results.mine);
+  if (!others.length) return main.append(txt(t('Aucun profil trouvé avec ce pseudo.'), 14, 'muted', false, 8));
+  for (const c of others) main.append(txt(c.name + tag(c.uid) + (c.scooter ? '  ·  ' + c.scooter : ''), 15, '', true, 8),
+    list.includes(c.uid) ? button(t('Ne plus suivre'), () => unfollow(c.uid), false, 4) : button(t('Suivre'), () => followUser(c.uid, c.name), true, 4));
+}
+function askSearch() {
+  const input = el('input', { type: 'text', maxlength: 24, placeholder: t('Pseudo'), value: query || '' });
+  modal(t('Chercher un pseudo'), input, [['OK', () => search(input.value.trim()), true], [t('Annuler'), null]]);
+}
+async function search(typed) {
+  if (!bucketOf(typed)) return toast(t('Tape au moins 2 lettres'));
+  query = typed; searching = true; render();
+  let found = null;
+  try { found = await Social.search(typed); found.mine = await Social.uid(store.get('social', null)); } catch (e) { found = null; }
+  if (typed !== query) return;
+  results = found; searching = false;
+  if (tab === 3 && !document.querySelector('dialog')) render();
+}
+function followUser(uid, name) {
+  const list = following();
+  if (list.includes(uid)) return;
+  if (list.length >= 50) return toast(t('Tu suis déjà trop de monde'));
+  store.set('following', [...list, uid]); store.set('fn_' + uid, name);
+  store.set('unfollowed', store.get('unfollowed', []).filter(x => x !== uid));
+  syncFailed = false; syncFriends(); render();
+}
+function unfollow(uid) {
+  store.set('following', following().filter(x => x !== uid));
+  store.set('unfollowed', [...store.get('unfollowed', []).filter(x => x !== uid), uid]);
+  store.del('f_' + uid); store.del('fn_' + uid);
+  friend = null; syncFriends(); render();
+}
+/* Accord donné : le profil devient trouvable. Les anciens trajets « publics » repassent en privé. */
+function activate() {
+  store.set('old_trips', [...store.get('public', []), ...store.get('unshared', [])]);
+  store.del('public'); store.del('unshared'); store.set('findable', true);
+  syncFailed = false; syncFriends(); render();
+}
+async function deleteProfile() {
+  if (syncing) return toast(t('Actualisation…'));
+  syncing = true;
   try {
-    await Social.erase(store.get('social', null), [...store.get('public', []), ...store.get('unshared', [])]);
-    if (renew) { store.set('social', await Social.create()); syncFriends(); }
-    else for (const k of ['social', 'public', 'unshared', 'photo']) store.del(k);
-    render();
+    const me = store.get('social', null), list = [...following(), ...store.get('unfollowed', [])];
+    const rides = [...store.get('public', []), ...store.get('unshared', []), ...store.get('old_trips', [])];
+    await Social.eraseOld(me, rides);
+    await Social.erase(me, rides, list, store.get('listed', bucketOf(store.get('profile', {}).name || '')));
+    for (const uid of list) { store.del('f_' + uid); store.del('fn_' + uid); }
+    for (const k of ['social', 'public', 'unshared', 'photo', 'findable', 'old_trips', 'following', 'unfollowed', 'followers', 'listed']) store.del(k);
+    query = results = null;
   } catch (e) { toast(t('Actualisation impossible (connexion Internet ?)')); }
+  syncing = syncAgain = false;
+  render();
 }
 function editProfile(creating) {
   const me = store.get('profile', { name: '', phrase: '', color: 0 });
   const name = el('input', { type: 'text', maxlength: 24, placeholder: t('Pseudo'), value: me.name }), phrase = el('input', { type: 'text', maxlength: 80, placeholder: t('Ta phrase (facultatif)'), value: me.phrase });
   let color = me.color;
   const dots = el('div', { class: 'dots' }, COLORS.map((c, i) => el('button', { style: 'background:' + c, 'aria-label': t('Couleur') + ' ' + (i + 1), onclick: () => { color = i; [...dots.children].forEach((d, j) => d.textContent = j === i ? '✓' : ''); } }, i === color ? '✓' : '')));
-  modal(creating ? t('Créer mon profil') : t('Modifier mon profil'), el('div', {}, name, phrase, dots), [['OK', async () => {
-    if (!name.value.trim()) return toast(t('Il faut un pseudo'));
+  modal(creating ? t('Créer mon profil') : t('Modifier mon profil'), el('div', {}, name, creating ? txt(t(PUBLIC_NOTICE), 12, 'muted') : null, phrase, dots), [['OK', async () => {
+    if (!bucketOf(name.value)) return toast(t("Il faut un pseudo d'au moins 2 lettres"));
     store.set('profile', { name: name.value.trim(), phrase: phrase.value.trim(), color });
-    if (!store.get('social', null)) store.set('social', await Social.create());
+    if (!store.get('social', null)) { store.set('social', await Social.create()); store.set('findable', true); }
     syncFailed = false; render(); syncFriends();
   }, true], [t('Annuler'), null]]);
 }
@@ -591,22 +705,6 @@ function pickPhoto() {
   };
   input.click();
 }
-async function shareCode() {
-  const code = await Social.code(store.get('social', null));
-  modal(t('Mon code ami'), el('p', { style: 'word-break:break-all;user-select:all' }, code), [[t('Envoyer'), async () => {
-    try { if (navigator.share) await navigator.share({ text: code }); else { await navigator.clipboard.writeText(code); toast(t('Code copié. Donne-le seulement à des amis.')); } } catch (e) { }
-  }, true], [t('Fermer'), null]]);
-}
-function addFriend() {
-  const input = el('input', { type: 'text', placeholder: t('Colle son code ami'), autocapitalize: 'characters' });
-  modal(t('Ajouter un ami'), input, [['OK', async () => {
-    const code = normalizeCode(input.value), me = store.get('social', null);
-    if (!code) return toast(t('Code invalide'));
-    if (code === await Social.code(me) || friends().includes(code) || friends().length >= 30) return toast(t("Impossible d'ajouter ce code"));
-    store.set('friends', [...friends(), code]); syncFailed = false; render(); syncFriends();
-  }, true], [t('Annuler'), null]]);
-}
-
 /* ---------- Réglages (le Garage de l'appli) ---------- */
 const myModel = () => store.get('model', 'G2');
 const section = name => card(12, txt(name, 17, 'accent', true));
@@ -648,7 +746,7 @@ function settings(main) {
     shareFile('KuKirinDash_sauvegarde.json', 'application/json', JSON.stringify(all));
   });
   action(data, t('Restaurer une sauvegarde'), restore);
-  data.append(txt(t('Le fichier contient tes trajets et ton code ami : ne le partage pas.'), 12, 'muted', false, 6));
+  data.append(txt(t('Le fichier contient tes trajets et les clés de ton profil : ne le partage pas.'), 12, 'muted', false, 6));
 
   const look = section(t('Apparence')), theme = store.get('theme', 0), accent = store.get('accent', 0);
   choice(look, t('Thème'), THEMES.map(n => t(n)), theme, i => { store.set('theme', i); store.set('autoTheme', false); applyTheme(); });

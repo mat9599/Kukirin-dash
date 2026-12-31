@@ -120,6 +120,7 @@ class Ride {
     this.reset();
   }
   position(lat, lon) { this.pos = { lat, lon, at: Date.now() }; }
+  here() { return this.pos && Date.now() - this.pos.at < 600000 ? this.pos : null; }
   online() { return !!(this.mqtt && this.mqtt.isOpen); }
   isInvited(id) { return this.invited.has(id) && Date.now() - this.invited.get(id) < 120000; }
   nearby() { return [...this.near.values()].filter(p => !this.members.has(p.id)); }
@@ -157,16 +158,17 @@ class Ride {
     if (!this.on) return;
     const now = Date.now();
     if (!this.online()) {
-      if (now < this.retryAt) return;
+      if (this.connecting || now < this.retryAt) return;
+      this.connecting = true;
       this.retryAt = now + 5000;
       try {
         this.mqtt = await Mqtt.open(this.url, (t, p) => { this.queue = this.queue.then(() => this.receive(t, p)).catch(() => {}); });
         if (!this.on) return this.mqtt && this.mqtt.close();
         this.mqtt.subscribe('kkdash1/i/' + this.id); this.zones = new Set(); this.beaconAt = 0;
         if (this.groupTopic) this.mqtt.subscribe(this.groupTopic);
-      } catch (e) { return; }
+      } catch (e) { return; } finally { this.connecting = false; }
     }
-    if (this.pos && now - this.pos.at < 30000) {
+    if (this.pos && now - this.pos.at < 600000) {
       const { lat, lon } = this.pos, wanted = around(lat, lon);
       for (const z of this.zones) if (!wanted.has(z)) this.mqtt.unsubscribe('kkdash1/z/' + z);
       for (const z of wanted) if (!this.zones.has(z)) this.mqtt.subscribe('kkdash1/z/' + z);
@@ -240,47 +242,43 @@ function fromDer(der) {
   for (const end of [32, 64]) { const n = der[i + 1]; let v = der.slice(i + 2, i + 2 + n); i += 2 + n; while (v.length > 32) v = v.slice(1); out.set(v, end - v.length); }
   return out;
 }
-function codeBytes(code) {
-  const all = new Uint8Array(20); let bit = 0;
-  for (const c of code.replace(/-/g, '')) { const v = LETTERS.indexOf(c); for (let i = 4; i >= 0; i--, bit++) all[bit >> 3] |= (v >> i & 1) << (7 - bit % 8); }
-  return all;
-}
-function normalizeCode(typed) {
-  const p = String(typed).toUpperCase().replace(/[^A-Z0-9]/g, '');
+/* Un ancien code ami contient l'empreinte de la clé : l'ami est retrouvé automatiquement. */
+function uidOfOldCode(code) {
+  const p = String(code).replace(/-/g, '');
   if (p.length !== 32 || [...p].some(c => !LETTERS.includes(c))) return null;
-  return p.match(/.{4}/g).join('-');
+  const all = new Uint8Array(20); let bit = 0;
+  for (const c of p) { const v = LETTERS.indexOf(c); for (let i = 4; i >= 0; i--, bit++) all[bit >> 3] |= (v >> i & 1) << (7 - bit % 8); }
+  return hex(all.slice(10));
 }
-const userTopic = async secret => 'kkdash1/u/' + hex((await sha(concat(enc.encode('t'), secret))).slice(0, 12));
-const userKey = async secret => (await sha(concat(enc.encode('k'), secret))).slice(0, 16);
+/* Pseudo comparable : minuscules, sans accents ni espaces. Identique à l'appli. */
+const normName = v => String(v).normalize('NFD').replace(/[łŁ]/g, 'l').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const bucketOf = v => { const c = [...normName(v)]; return c.length < 2 ? null : c[0] + c[1]; };
+const validUid = v => /^[0-9a-f]{20}$/.test(v || '');
+const oneLine = (v, n) => String(v).replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, n);
+const uidOf = async pub => hex((await sha(unb64(pub))).slice(0, 10));
+/* Tout ce qui est ici est public : signé, pour que personne d'autre ne puisse écrire à ta place. */
+const ROOT = 'kkdash2/';
 
 const Social = {
   async create() {
     const pair = await crypto.subtle.generateKey(EC, true, ['sign', 'verify']);
     return { secret: b64(rand(10)), pub: b64(await crypto.subtle.exportKey('spki', pair.publicKey)), priv: b64(await crypto.subtle.exportKey('pkcs8', pair.privateKey)) };
   },
-  async code(me) {
-    const all = concat(unb64(me.secret), (await sha(unb64(me.pub))).slice(0, 10));
-    let s = '';
-    for (let bit = 0; bit < 160; bit += 5) {
-      let v = 0; for (let i = bit; i < bit + 5; i++) v = v << 1 | (all[i >> 3] >> (7 - i % 8) & 1);
-      if (bit && bit % 20 === 0) s += '-';
-      s += LETTERS[v];
-    }
-    return s;
-  },
-  async sign(me, suffix, content) {
+  uid: me => uidOf(me.pub),
+  async sign(me, topic, content) {
     const k = await crypto.subtle.importKey('pkcs8', unb64(me.priv), EC, false, ['sign']);
-    const sig = toDer(new Uint8Array(await crypto.subtle.sign(ES, k, enc.encode(suffix + '\n' + content))));
-    return seal(await userKey(unb64(me.secret)), me.pub + '\n' + b64(sig) + '\n' + content);
+    const sig = toDer(new Uint8Array(await crypto.subtle.sign(ES, k, enc.encode(topic + '\n' + content))));
+    return me.pub + '\n' + b64(sig) + '\n' + content;
   },
-  async verify(code, suffix, sealed) {
+  /* Le contenu, seulement s'il est signé par le propriétaire de l'identifiant. */
+  async verify(uid, topic, payload) {
     try {
-      const full = codeBytes(code), clear = await unseal(await userKey(full.slice(0, 10)), sealed);
-      if (!clear) return null;
-      const a = clear.indexOf('\n'), b = clear.indexOf('\n', a + 1), pub = unb64(clear.slice(0, a)), content = clear.slice(b + 1);
-      if (hex((await sha(pub)).slice(0, 10)) !== hex(full.slice(10))) return null;
+      const a = payload.indexOf('\n'), b = payload.indexOf('\n', a + 1);
+      if (a < 0 || b < 0) return null;
+      const pub = unb64(payload.slice(0, a)), content = payload.slice(b + 1);
+      if (hex((await sha(pub)).slice(0, 10)) !== uid) return null;
       const k = await crypto.subtle.importKey('spki', pub, EC, false, ['verify']);
-      return await crypto.subtle.verify(ES, k, fromDer(unb64(clear.slice(a + 1, b))), enc.encode(suffix + '\n' + content)) ? content : null;
+      return await crypto.subtle.verify(ES, k, fromDer(unb64(payload.slice(a + 1, b))), enc.encode(topic + '\n' + content)) ? content : null;
     } catch (e) { return null; }
   },
   writeProfile(p) {
@@ -313,35 +311,79 @@ const Social = {
     for (let i = 0; i < kept.length; i += step) r.path.push([kept[i][0], kept[i][1]]);
     return r;
   },
-  async sync(me, profile, rides, removed, friends, avatar, url = RELAY, listen = 4000) {
-    const result = {}, topics = {}, got = [];
-    for (const code of friends) { result[code] = { rides: {} }; topics[await userTopic(codeBytes(code).slice(0, 10))] = code; }
-    const mqtt = await Mqtt.open(url, (t, p) => got.push([t, p]));
+  /* Publie mon profil, mes trajets publics et mes abonnements, puis lit les profils suivis et mes abonnés. */
+  async sync(me, profile, rides, removed, following, unfollowed, oldBucket, avatar, url = RELAY, listen = 4000) {
+    const followed = {}, followers = {}, got = [], my = await this.uid(me);
+    for (const uid of following) if (validUid(uid)) followed[uid] = { rides: {} };
+    const mqtt = await Mqtt.open(url, (t, p) => { if (got.length < 3000) got.push([t, p]); });
+    const put = async (topic, content) => mqtt.publish(topic, await this.sign(me, topic, content), true);
     try {
-      const base = await userTopic(unb64(me.secret));
+      const base = ROOT + 'u/' + my;
       for (const id of removed) mqtt.publish(base + '/t/' + id, '', true);
+      for (const uid of unfollowed) if (validUid(uid)) mqtt.publish(ROOT + 'f/' + uid + '/' + my, '', true);
       if (profile) {
-        for (const r of rides) mqtt.publish(base + '/t/' + r.start, await this.sign(me, 't/' + r.start, this.writeRide(r)), true);
+        for (const r of rides) await put(base + '/t/' + r.start, this.writeRide(r));
         profile.photo = !!avatar;
-        mqtt.publish(base + '/a', avatar ? await this.sign(me, 'a', 'a1\n' + avatar) : '', true);
-        mqtt.publish(base + '/p', await this.sign(me, 'p', this.writeProfile(profile)), true);
+        if (avatar) await put(base + '/a', 'a1\n' + avatar); else mqtt.publish(base + '/a', '', true);
+        await put(base + '/p', this.writeProfile(profile));
+        const bucket = bucketOf(profile.name);
+        if (oldBucket && oldBucket !== bucket) mqtt.publish(ROOT + 'n/' + oldBucket + '/' + my, '', true);
+        if (bucket) await put(ROOT + 'n/' + bucket + '/' + my, ['n1', profile.updated, oneLine(profile.name, 24), oneLine(profile.scooter, 24), profile.color | 0].join('\n'));
+        for (const uid in followed) await put(ROOT + 'f/' + uid + '/' + my, 'f1\n' + oneLine(profile.name, 24));
       }
-      for (const t in topics) mqtt.subscribe(t + '/#');
+      for (const uid in followed) mqtt.subscribe(ROOT + 'u/' + uid + '/#');
+      mqtt.subscribe(ROOT + 'f/' + my + '/+');
       await new Promise(done => setTimeout(done, listen));
     } finally { mqtt.close(); }
     for (const [topic, payload] of got) {
-      const slash = topic.indexOf('/', 'kkdash1/u/'.length), code = topics[topic.slice(0, slash)];
-      if (!code) continue;
-      const suffix = topic.slice(slash + 1), content = await this.verify(code, suffix, payload), r = result[code];
+      const part = topic.split('/');
+      if (part.length < 4 || !topic.startsWith(ROOT)) continue;
+      if (part[1] === 'f') {
+        if (part[2] !== my || !validUid(part[3]) || Object.keys(followers).length >= 200) continue;
+        const content = await this.verify(part[3], topic, payload);
+        if (content !== null && content.startsWith('f1\n')) followers[part[3]] = oneLine(content.slice(3), 24);
+        continue;
+      }
+      const r = part[1] === 'u' && Object.hasOwn(followed, part[2]) ? followed[part[2]] : null;
+      if (!r) continue;
+      const content = await this.verify(part[2], topic, payload);
       if (content === null) continue;
-      if (suffix === 'p') r.profile = content;
-      else if (suffix === 'a' && content.startsWith('a1\n')) r.avatar = content.slice(3);
-      else if (suffix.startsWith('t/') && Object.keys(r.rides).length < 20) { const ride = this.readRide(content); if (ride && suffix === 't/' + ride.start) r.rides[ride.start] = content; }
+      if (part[3] === 'p') r.profile = content;
+      else if (part[3] === 'a' && content.startsWith('a1\n')) r.avatar = content.slice(3);
+      else if (part[3] === 't' && part.length === 5 && Object.keys(r.rides).length < 20) { const ride = this.readRide(content); if (ride && part[4] === String(ride.start)) r.rides[ride.start] = content; }
     }
-    return result;
+    return { followed, followers };
   },
-  async erase(me, rides, url = RELAY) {
-    const mqtt = await Mqtt.open(url, () => {}), base = await userTopic(unb64(me.secret));
+  /* Les profils dont le pseudo commence par ce qu'on a tapé (deux lettres au moins). */
+  async search(query, url = RELAY, listen = 3500) {
+    const wanted = normName(query), bucket = bucketOf(query), got = [], found = {};
+    if (!bucket) return [];
+    const prefix = ROOT + 'n/' + bucket + '/';
+    const mqtt = await Mqtt.open(url, (t, p) => { if (got.length < 500) got.push([t, p]); });
+    try { mqtt.subscribe(prefix + '+'); await new Promise(done => setTimeout(done, listen)); } finally { mqtt.close(); }
+    for (const [topic, payload] of got) {
+      const uid = topic.slice(prefix.length);
+      if (!topic.startsWith(prefix) || !validUid(uid)) continue;
+      const content = await this.verify(uid, topic, payload), v = content && content.split('\n');
+      if (!v || v.length < 5 || v[0] !== 'n1') continue;
+      const card = { uid, updated: Number(v[1]) || 0, name: oneLine(v[2], 24), scooter: oneLine(v[3], 24), color: parseInt(v[4]) || 0 };
+      if (normName(card.name).startsWith(wanted)) found[uid] = card;
+    }
+    return Object.values(found).sort((a, b) => b.updated - a.updated).slice(0, 30);
+  },
+  async erase(me, rides, following, bucket, url = RELAY) {
+    const mqtt = await Mqtt.open(url, () => {}), my = await this.uid(me), base = ROOT + 'u/' + my;
+    for (const id of rides) mqtt.publish(base + '/t/' + id, '', true);
+    mqtt.publish(base + '/a', '', true); mqtt.publish(base + '/p', '', true);
+    if (bucket) mqtt.publish(ROOT + 'n/' + bucket + '/' + my, '', true);
+    for (const uid of following) if (validUid(uid)) mqtt.publish(ROOT + 'f/' + uid + '/' + my, '', true);
+    await new Promise(done => setTimeout(done, 500));
+    mqtt.close();
+  },
+  /* Efface ce que l'ancien système (code ami) avait laissé sur le relais. */
+  async eraseOld(me, rides, url = RELAY) {
+    const base = 'kkdash1/u/' + hex((await sha(concat(enc.encode('t'), unb64(me.secret)))).slice(0, 12));
+    const mqtt = await Mqtt.open(url, () => {});
     for (const id of rides) mqtt.publish(base + '/t/' + id, '', true);
     mqtt.publish(base + '/a', '', true); mqtt.publish(base + '/p', '', true);
     await new Promise(done => setTimeout(done, 500));
@@ -365,4 +407,4 @@ const G2 = {
   },
   command: mode => new Uint8Array([0xF0, 0x4C, 0x03, mode])
 };
-if (typeof module !== 'undefined') module.exports = { Mqtt, Ride, Social, G2, meters, geohash, around, normalizeCode, b64, unb64 };
+if (typeof module !== 'undefined') module.exports = { Mqtt, Ride, Social, G2, meters, geohash, around, uidOfOldCode, normName, bucketOf, b64, unb64 };
